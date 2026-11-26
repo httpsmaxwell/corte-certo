@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11110f">
+  <title>Site da Barbearia — CorteCerto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="public-site">
+  <div class="demo-banner" id="demo-banner" hidden>PRÉVIA DE DEMONSTRAÇÃO <span>Este site ainda não foi publicado.</span><a href="index.html#criar">Criar meu espaço →</a></div>
+  <header class="public-header"><a class="public-brand" id="public-brand" href="#inicio">NORTE<span>BARBER</span></a><nav><a href="#servicos">Serviços</a><a href="#sobre">Sobre</a><a class="button button-small button-light" href="#pedido">Pedir horário</a></nav></header>
+  <main id="inicio">
+    <section class="public-hero"><div class="public-hero-content"><span class="eyebrow" id="public-location">BARBEARIA · MANAUS</span><h1 id="public-title">Corte no capricho.<br><em>Do seu jeito.</em></h1><p id="public-description">Um bom corte muda o dia. Apareça para tomar um café e sair de visual novo.</p><a class="button button-light" href="#pedido">Escolher serviço <span aria-hidden="true">↓</span></a></div><div class="hero-badge"><span>✦</span><b>Seu estilo<br>em boas mãos</b></div></section>
+    <section class="public-content wrap" id="servicos"><div class="public-section-title"><div><span class="eyebrow">NOSSO MENU</span><h2>Serviços feitos<br>com atenção.</h2></div><span>Qualidade em cada detalhe.</span></div><div class="service-list" id="service-list"></div></section>
+    <section class="public-about" id="sobre"><div class="wrap about-grid"><span class="about-symbol">✳</span><div><span class="eyebrow">BOM TE VER POR AQUI</span><h2>Mais que um corte.<br>Um tempo pra você.</h2><p id="about-copy">Atendimento próximo, ambiente confortável e aquele cuidado que faz diferença.</p></div><div class="about-hours"><span class="eyebrow">FUNCIONAMENTO</span><b id="hours-copy">Segunda a sábado<br>09h às 19h</b><span id="public-address">Manaus, AM</span></div></div></section>
+    <section class="booking-section wrap" id="pedido"><div class="booking-copy"><span class="eyebrow">VAMOS MARCAR?</span><h2>Escolha o serviço.<br>A gente combina o horário.</h2><p>Envie seu pedido. A barbearia confirma a disponibilidade com você pelo WhatsApp.</p><span class="manual-note"><span>◷</span> O horário só fica confirmado depois do retorno da barbearia.</span></div><form class="booking-card" id="booking-form"><label for="booking-service">Serviço</label><select id="booking-service" name="service" required><option value="">Selecione um serviço</option></select><label for="booking-date">Dia preferido</label><input id="booking-date" name="date" type="date" required><label for="booking-time">Horário aproximado</label><select id="booking-time" name="time" required><option value="">Selecione</option><option>Manhã</option><option>Início da tarde</option><option>Fim da tarde</option></select><label for="booking-name">Seu nome</label><input id="booking-name" name="name" autocomplete="name" placeholder="Nome e sobrenome" required maxlength="80"><label for="booking-phone">WhatsApp</label><input id="booking-phone" name="phone" type="tel" autocomplete="tel" placeholder="(92) 99999-9999" required maxlength="20"><button class="button button-primary button-full" type="submit">Enviar pedido de horário →</button><p class="form-legal">Ao enviar, suas informações serão usadas para responder a este pedido.</p><div class="form-success" id="booking-success" role="status" hidden></div></form></section>
+  </main>
+  <footer class="public-footer"><a class="public-brand" id="footer-brand" href="#inicio">NORTE<span>BARBER</span></a><span>Um site criado com CorteCerto</span></footer>
+  <script src="js/site.js" defer></script>
+</body>
+</html>
