@@ -13,6 +13,7 @@
       description: 'Um bom corte muda o dia. Apareça para tomar um café e sair de visual novo.',
       address: 'Manaus, AM',
       hours: 'Segunda a sábado · 09h às 19h',
+      barbers: ['Rafael', 'Lucas', 'Gabriel'],
       services: [
         { name: 'Corte clássico', description: 'Corte personalizado com acabamento na régua.', price: 45 },
         { name: 'Barba completa', description: 'Toalha quente, cuidado e acabamento.', price: 35 },
@@ -51,22 +52,57 @@
     select.append(option);
   });
 
+  const barberSelect = document.querySelector('#booking-barber');
+  (shop.barbers || ['Rafael', 'Lucas', 'Gabriel']).forEach((barber) => {
+    const option = document.createElement('option');
+    option.value = barber;
+    option.textContent = barber;
+    barberSelect.append(option);
+  });
+
+  const timeOptions = document.querySelector('#time-options');
+  const timeInput = document.querySelector('#booking-time');
+  const timeError = document.querySelector('#time-error');
+  ['09:00', '09:30', '10:30', '11:00', '14:00', '15:30'].forEach((time, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'time-option';
+    button.textContent = time;
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      timeOptions.querySelectorAll('.time-option').forEach((option) => {
+        option.classList.remove('selected');
+        option.setAttribute('aria-pressed', 'false');
+      });
+      button.classList.add('selected');
+      button.setAttribute('aria-pressed', 'true');
+      timeInput.value = time;
+      timeError.hidden = true;
+    });
+    // Demo schedule only: the slots are illustrative and are not checked against a live agenda.
+    if (index === 2) button.dataset.example = 'popular';
+    timeOptions.append(button);
+  });
+
   const dateInput = document.querySelector('#booking-date');
   const today = new Date();
   dateInput.min = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   document.querySelector('#booking-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = document.querySelector('#booking-success');
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    if (!timeInput.value) {
+      timeError.hidden = false;
+      timeOptions.querySelector('.time-option')?.focus();
+      return;
+    }
     const request = {
       service: select.value,
+      barber: barberSelect.value,
       date: dateInput.value,
-      timePreference: document.querySelector('#booking-time').value,
-      name: String(data.get('name') || '').trim(),
+      time: timeInput.value,
+      shop: shop.name,
+      demo: true,
     };
-    result.textContent = `Pedido demonstrativo pronto para ${request.name}. Nenhuma mensagem foi enviada: conecte um canal de atendimento antes de usar com clientes.`;
-    result.hidden = false;
-    form.reset();
+    try { localStorage.setItem('cortecerto.booking.demo.v1', JSON.stringify(request)); } catch { /* The login screen still explains that auth is not active. */ }
+    window.location.href = 'cliente-login.html?demo=1';
   });
 })();
