@@ -6,7 +6,7 @@ Produto independente para cada barbearia criar uma página própria, configurar 
 
 ## Protótipo atual
 
-O MVP navegável é um protótipo front-end local. O cadastro e as configurações ficam no navegador (`localStorage`) e servem apenas para demonstração; não existe autenticação, backend, isolamento real entre contas ou envio de pedidos. Não usar com dados reais nem apresentar horários como confirmados.
+O MVP navegável é um protótipo front-end local. A configuração acontece em telas separadas (dados da barbearia, serviços, aparência e prévia), e os dados ficam no navegador (`localStorage`) apenas para demonstração; não existe autenticação, backend, isolamento real entre contas ou envio de pedidos. Não usar com dados reais nem apresentar horários como confirmados.
 
 Abra `index.html` por um servidor HTTP local, por exemplo:
 
@@ -35,7 +35,11 @@ Depois acesse `http://localhost:8000/`.
 ## Estrutura
 
 - `index.html`: entrada do produto e criação/configuração local.
+- `configurar-negocio.html`: dados e contato da barbearia.
+- `configurar-servicos.html`: edição de serviços e preços.
+- `configurar-aparencia.html`: cor de destaque e mensagem de boas-vindas.
 - `site.html`: prévia pública do site da barbearia.
 - `css/styles.css`: estilos responsivos.
 - `js/app.js`: navegação do protótipo e persistência local demonstrativa.
+- `js/setup.js`: etapas do configurador e salvamento do rascunho no navegador.
 - `js/site.js`: renderização da prévia pública.

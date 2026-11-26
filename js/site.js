@@ -24,14 +24,17 @@
   const shop = demo && account?.shop ? account.shop : sample.shop;
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const safeName = escapeHtml(shop.name);
+  if (shop.accent) document.documentElement.style.setProperty('--accent', shop.accent);
   document.title = `${shop.name} — site demonstrativo CorteCerto`;
   document.querySelector('#public-brand').innerHTML = `${safeName}<span>BARBEARIA</span>`;
   document.querySelector('#footer-brand').innerHTML = `${safeName}<span>BARBEARIA</span>`;
   document.querySelector('#public-location').textContent = shop.location || 'BARBEARIA · MANAUS';
-  document.querySelector('#public-title').innerHTML = `${safeName}.<br><em>Do seu jeito.</em>`;
+  const publicTitle = document.querySelector('#public-title');
+  if (shop.tagline) publicTitle.textContent = shop.tagline;
+  else publicTitle.innerHTML = `${safeName}.<br><em>Do seu jeito.</em>`;
   document.querySelector('#public-description').textContent = shop.description;
   document.querySelector('#about-copy').textContent = shop.description;
-  document.querySelector('#public-address').textContent = shop.address || 'Manaus, AM';
+  document.querySelector('#public-address').textContent = shop.address || [shop.neighborhood, shop.city].filter(Boolean).join(', ') || 'Manaus, AM';
   document.querySelector('#hours-copy').textContent = shop.hours || 'Segunda a sábado · 09h às 19h';
   if (demo) document.querySelector('#demo-banner').hidden = false;
 
