@@ -111,8 +111,10 @@ function renderCatalog() {
     input.type='checkbox';
     input.checked=selected.has(service.id);
     const description=node('span','',label);
+    description.className='shop-service-description';
     node('strong',service.name,description);
-    node('small',[service.duration?service.duration+' min':'Duração a confirmar',formatPrice(service.price)].join(' · '),description);
+    node('small',service.duration?service.duration+' min':'Duração a confirmar',description);
+    node('strong',formatPrice(service.price),label).className='shop-service-price';
     input.addEventListener('change',()=>{
       if(input.checked)selected.add(service.id);
       else selected.delete(service.id);
@@ -157,6 +159,7 @@ function openView(step,focus=true) {
   error();
   $('#shop-front').hidden=step!==0;
   $('#booking-view').hidden=step===0;
+  $('#shop-footer').hidden=step!==0;
   form.hidden=step===5;
   $('#booking-success').hidden=step!==5;
   if(step===0)return;
@@ -187,7 +190,7 @@ function dayStrip(dates) {
     },strip);
     item.setAttribute('aria-pressed',String(chosenDay===date));
     item.disabled=!slots[date]?.length;
-    if(item.disabled)node('small',dayStates[date]==='closed'?'Fechado':'Sem vagas',item);
+    node('small',item.disabled?(dayStates[date]==='closed'?'Fechado':'Sem vagas'):'Disponível',item);
   }
 }
 function renderTimes() {

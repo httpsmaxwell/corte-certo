@@ -33,7 +33,7 @@
           <ul id="service-list" class="shop-list"></ul>
         </section>
       </section>
-      <section id="booking-view" class="shop-card" hidden aria-labelledby="booking-title">
+      <section id="booking-view" hidden aria-labelledby="booking-title">
         <header class="booking-header">
           <p id="booking-step"></p>
           <progress id="booking-progress" max="4" value="1" aria-label="Progresso do pedido"></progress>
@@ -42,7 +42,7 @@
         <form id="booking-form">
           <section id="booking-services">
             <fieldset id="booking-service-options"><legend class="shop-sr-only">Serviços</legend></fieldset>
-            <p id="booking-total" class="shop-total" role="status"></p>
+            <div class="shop-total" role="status"><span>Total do pedido</span><strong id="booking-total"></strong></div>
           </section>
           <section id="booking-schedule" hidden>
             <label id="booking-barber-field" hidden>Profissional<select id="booking-barber"></select></label>
@@ -54,11 +54,11 @@
           <section id="booking-contact" hidden>
             <label>Nome<input id="customer-name" name="customerName" autocomplete="name" maxlength="80"></label>
             <label>WhatsApp<input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="24" placeholder="(92) 99999-9999"></label>
-            <p>Os dados ficam salvos neste dispositivo para o próximo pedido.</p>
+            <p class="booking-note">Seu nome e WhatsApp ficam salvos neste dispositivo para o próximo pedido.</p>
           </section>
           <section id="booking-review" hidden>
             <dl id="review-summary" class="shop-summary"></dl>
-            <p>A barbearia precisa confirmar seu pedido. A vaga fica separada por até 15 minutos.</p>
+            <p class="booking-note">A barbearia precisa confirmar seu pedido. A vaga fica separada por até 15 minutos.</p>
           </section>
           <p id="booking-error" role="alert" hidden></p>
           <footer class="booking-actions">
