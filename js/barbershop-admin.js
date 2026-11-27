@@ -3,6 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, st
 import { decideBooking, getAgenda, saveAgenda } from './booking-api.js';
 import { auth, db } from './firebase.js';
 import { isPlatformAdmin } from './platform-access.js';
+import { formatDate, messageUrl } from './booking-format.js';
 
 const params = new URLSearchParams(location.search);
 const demo = params.get('demo') === '1';
@@ -92,7 +93,7 @@ function makeAppointmentRow(snapshot, isOwner) {
     decline.type = 'button';
     decline.addEventListener('click', () => updateRequest(snapshot.id, 'declined', actions));
     if (data.bookingVersion === 1 && status === 'pending') actions.append(contacted);
-    else if (status === 'pending') actions.append(textNode('span', 'Pedido anterior à agenda. Solicite um novo horário ao cliente antes de aprovar.'));
+    else if (status === 'pending') actions.append(textNode('span', 'Peça ao cliente que envie um novo pedido de horário.'));
     actions.append(decline);
     if(data.suggestedSlot && data.bookingVersion===1) {
       const confirmSuggestion=agendaButton('Confirmar horário sugerido',()=>{
@@ -103,31 +104,30 @@ function makeAppointmentRow(snapshot, isOwner) {
     row.append(actions);
     if(data.bookingVersion===1 && status==='pending') slotActions(row,snapshot,'suggest');
   }
-  if (status === 'approved' && isOwner) {
+  if (['approved', 'declined'].includes(status) && isOwner) {
     const actions = document.createElement('div');
     actions.className = 'request-actions';
-    if (data.customerPhone) {
-      const cleanPhone = String(data.customerPhone).replace(/\D/g, '');
-      if (cleanPhone.length >= 10) {
-        const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone;
-        const serviceName = data.serviceSnapshot?.name || 'seu atendimento';
-        const dateFormatted = data.requestedDate ? data.requestedDate.split('-').reverse().join('/') : 'a data combinada';
-        const text = encodeURIComponent(`Olá, ${data.customerName || 'amigo'}! Seu agendamento para ${serviceName} no dia ${dateFormatted} às ${data.requestedTime || ''} foi aprovado com sucesso! Te esperamos.`);
-        const zap = textNode('a', '💬 Avisar no WhatsApp', 'button button-primary button-small button-whatsapp');
-        zap.href = `https://wa.me/${fullPhone}?text=${text}`;
-        zap.target = '_blank';
-        zap.rel = 'noopener';
-        actions.append(zap);
-      }
+    const when = [formatDate(data.requestedDate), data.requestedTime].filter(Boolean).join(' às ');
+    const time = when ? ' de ' + when : '';
+    const message = status === 'approved'
+      ? `Olá! Seu agendamento${time} foi aprovado. Até lá!`
+      : `Olá! Não conseguimos aceitar seu pedido${time}. Podemos combinar outro horário?`;
+    const link = messageUrl(data.customerPhone, message);
+    if (link) {
+      const zap = textNode('a', 'Avisar no WhatsApp', 'button button-outline button-small');
+      zap.href = link;
+      zap.target = '_blank';
+      zap.rel = 'noopener noreferrer';
+      actions.append(zap);
     }
-    const cancel = textNode('button', 'Cancelar reserva', 'button button-outline button-small');
-    cancel.type = 'button';
-    cancel.addEventListener('click', () => {
-      if (window.confirm('Cancelar a reserva e liberar o horário?')) updateRequest(snapshot.id, 'cancelled', actions);
-    });
-    actions.append(cancel);
-    row.append(actions);
-    if(data.bookingVersion===1) slotActions(row,snapshot,'reschedule');
+    if (status === 'approved') {
+      const cancel = agendaButton('Cancelar reserva', () => {
+        if (window.confirm('Cancelar a reserva e liberar o horário?')) void updateRequest(snapshot.id, 'cancelled', actions);
+      });
+      actions.append(cancel);
+    }
+    if (actions.childElementCount) row.append(actions);
+    if (status === 'approved' && data.bookingVersion === 1) slotActions(row,snapshot,'reschedule');
   }
   return row;
 }
@@ -230,6 +230,7 @@ function periodEditor(parent, original = []) {
   parent.append(list, addButton);
   original.forEach((period) => add(period));
   return {
+    add,
     replace(periods) {
       for (const { row } of rows) row.remove();
       rows.length = 0;
@@ -249,9 +250,12 @@ function periodEditor(parent, original = []) {
 
 async function configureAgenda(profile) {
   document.querySelector('#shop-agenda-settings').hidden = false;
-  document.querySelector('#shop-agenda-link').hidden = false;
   const form = document.querySelector('#shop-agenda-form');
   const fields = document.querySelector('#shop-agenda-fields');
+  const servicesForm = document.querySelector('#shop-services-form');
+  const serviceFields = document.querySelector('#shop-services-fields');
+  const servicesFeedback = document.querySelector('#shop-services-message');
+  const servicesButton = document.querySelector('#shop-services-save');
   const feedback = document.querySelector('#shop-agenda-message');
   const button = document.querySelector('#shop-agenda-save');
   button.disabled = true;
@@ -268,11 +272,13 @@ async function configureAgenda(profile) {
     barber.serviceIds.length && [...Object.values(barber.weekly), ...Object.values(barber.exceptions)].some((periods) => periods.length));
   setup.hidden = demo || Boolean(hasAvailability(agenda));
   fields.replaceChildren();
+  serviceFields.replaceChildren();
+  document.querySelector('#editar-servicos').hidden = false;
+  document.querySelector('#shop-services-link').hidden = false;
   const durations = document.createElement('fieldset');
   durations.className = 'owner-durations';
-  durations.id = 'editar-servicos';
   durations.append(textNode('legend', 'Serviços'));
-  fields.append(durations);
+  serviceFields.append(durations);
   const services = [];
   let editors = [];
   function addService({id=crypto.randomUUID(),name='',price=0,description='',active=true,duration=30}={}) {
@@ -299,13 +305,17 @@ async function configureAgenda(profile) {
     return entry;
   }
   for(const service of profile.services ?? []) addService(service);
-  fields.append(agendaButton('Adicionar serviço',()=>{
-    if(services.length>=8){feedback.textContent='Cadastre até oito serviços.';return;}
+  serviceFields.append(agendaButton('Adicionar serviço',()=>{
+    if(services.length>=8){servicesFeedback.textContent='Cadastre até oito serviços.';return;}
     addService().nameInput.focus();
   }));
-  const stepInput=agendaInput(fields,'Intervalo entre horários (min)','number',agenda?.stepMinutes ?? 15);
+  const advanced=document.createElement('details');
+  advanced.className='owner-advanced';
+  advanced.append(textNode('summary','Opções avançadas'));
+  fields.append(advanced);
+  const stepInput=agendaInput(advanced,'Intervalo entre horários (min)','number',agenda?.stepMinutes ?? 15);
   Object.assign(stepInput,{min:'5',max:'120',required:true});
-  const capacityInput=agendaInput(fields,'Atendimentos ao mesmo tempo','number',agenda?.capacity ?? 1);
+  const capacityInput=agendaInput(advanced,'Quantas pessoas podem atender ao mesmo tempo','number',agenda?.capacity ?? 1);
   capacityInput.parentElement.hidden=showTeam;
   Object.assign(capacityInput,{min:'1',max:'20',required:true});
   const team = (profile.barbers || []).filter(({ id }) => id !== 'any');
@@ -376,7 +386,13 @@ async function configureAgenda(profile) {
     const exceptionsList = document.createElement('div');
     group.append(textNode('p', 'Bloqueie o dia inteiro ou informe os períodos em que não haverá atendimento.', 'owner-editor-note'), exceptionsList);
     const exceptions = [];
-    function addException(date = '', periods = [], focus = false) {
+    function addException(date = '', periods = [], modeValue = 'open', focus = false) {
+      const existing = date && exceptions.find(({day}) => day.value === date);
+      if (existing) {
+        feedback.textContent = 'Esta data já tem um ajuste. Edite o horário nela.';
+        existing.day.focus();
+        return;
+      }
       const entry = document.createElement('fieldset');
       entry.className = 'owner-special-day';
       entry.append(textNode('legend', 'Data especial'));
@@ -386,8 +402,8 @@ async function configureAgenda(profile) {
       const mode=document.createElement('select');
       mode.add(new Option('Bloquear períodos','block'));
       mode.add(new Option('Definir horários abertos','open'));
-      mode.value=focus?'block':'open';
-      const modeLabel=textNode('label','Ajuste para esta data');
+      mode.value=modeValue;
+      const modeLabel=textNode('label','Ajuste para esta data','owner-input');
       modeLabel.append(mode);
       day.parentElement.after(modeLabel);
       const item = { day, editor, mode };
@@ -397,26 +413,58 @@ async function configureAgenda(profile) {
         entry.remove();
         addExceptionButton.focus();
       }));
+      if (modeValue === 'block') editor.add([], false);
       if (focus) day.focus();
     }
-    const addExceptionButton = agendaButton('Adicionar data especial', () => addException('', [], true));
-    group.append(addExceptionButton);
+    const addExceptionButton = agendaButton('Adicionar data especial', () => addException('', [], 'open', true));
+    const quickActions=document.createElement('div');
+    quickActions.className='owner-quick-actions';
+    quickActions.append(
+      agendaButton('Fechar hoje',()=>addException(dateToday(),[],'open',true)),
+      agendaButton('Bloquear horário',()=>addException(dateToday(),[],'block',true)),
+      agendaButton('Folga em um dia',()=>addException('',[],'open',true)),
+    );
+    group.append(quickActions,addExceptionButton);
     for (const [date, periods] of Object.entries(previous?.exceptions || {})) addException(date, periods);
     return { id, name, assigned, weekly, exceptions, addChoice, removeChoice };
   });
   feedback.textContent = services.length ? '' : 'Cadastre um serviço primeiro.';
   button.disabled = false;
-  form.onsubmit = async (event) => {
+  servicesButton.disabled = false;
+  let savedServices = agenda?.services ?? (profile.services ?? []).map(({id,name,duration}) => ({
+    id, name, duration: duration ?? 30,
+  }));
+  let savedAgenda = agenda ?? {
+    stepMinutes: 15, capacity: 1, services: savedServices,
+    barbers: staff.map(({id,name}) => ({id,name,serviceIds:savedServices.map((item) => item.id),weekly:{},exceptions:{}})),
+  };
+  let saving = false;
+  const saveSection = async (event, section) => {
     event.preventDefault();
-    button.disabled = true;
-    feedback.textContent = 'Salvando disponibilidade…';
+    if (saving) return;
+    saving = button.disabled = servicesButton.disabled = true;
+    const editServices = section === 'services';
+    const message = editServices ? servicesFeedback : feedback;
+    message.textContent = editServices ? 'Salvando serviços…' : 'Salvando horários…';
     try {
-      const barbers = editors.map(({ id, name, assigned, weekly, exceptions }) => {
+      const catalog = editServices ? services.map(({id,nameInput,priceInput,activeInput,description}) => ({
+        id,name:nameInput.value.trim(),price:priceInput.valueAsNumber,active:activeInput.checked,description,
+      })) : undefined;
+      const agendaServices = editServices ? services.map(({id,nameInput,input}) => ({
+        id, name:nameInput.value.trim(), duration:input.valueAsNumber,
+      })) : savedServices;
+      const ids = new Set(agendaServices.map(({id}) => id));
+      const currentBarbers = new Map(savedAgenda.barbers.map((barber) => [barber.id,barber]));
+      const barbers = editServices ? savedAgenda.barbers.map((barber) => ({
+        ...barber,
+        serviceIds: showTeam ? barber.serviceIds.filter((id) => ids.has(id)) : [...ids],
+      })) : editors.map(({ id, name, assigned, weekly, exceptions }) => {
         const specialDays = {};
         const week=Object.fromEntries(weekly.map((editor, day) => [day, editor.read()]));
         for (const { day, editor, mode } of exceptions) {
           if (!day.value || Object.hasOwn(specialDays, day.value)) invalidAgenda(day, 'Informe uma data diferente para cada exceção.');
           const periods=editor.read();
+          if (mode.value === 'block' && !periods.length) invalidAgenda(day, 'Informe o período que deseja bloquear.');
           const weekday=new Date(day.value+'T12:00:00Z').getUTCDay();
           specialDays[day.value] = mode.value==='open' ? periods : periods.length ? periods.reduce((open,[start,end])=>
             open.flatMap(([from,to])=>end<=from||start>=to?[[from,to]]:[
@@ -424,31 +472,39 @@ async function configureAgenda(profile) {
             ]),week[weekday]) : [];
         }
         return {
-          id, name, serviceIds: showTeam ? [...assigned].filter(([,entry])=>entry.input.checked).map(([id])=>id) : services.map(({id})=>id),
+          id, name, serviceIds: showTeam ? [...ids].filter((serviceId) =>
+            assigned.get(serviceId)?.input.checked ?? currentBarbers.get(id)?.serviceIds.includes(serviceId)) : [...ids],
           weekly: week,
           exceptions: specialDays,
         };
       });
       const updated = {
-        stepMinutes: stepInput.valueAsNumber,
-        capacity: capacityInput.valueAsNumber,
-        services: services.map(({ id, nameInput, input }) => ({ id, name:nameInput.value.trim(), duration: input.valueAsNumber })),
+        stepMinutes: editServices ? savedAgenda.stepMinutes : stepInput.valueAsNumber,
+        capacity: editServices ? savedAgenda.capacity : capacityInput.valueAsNumber,
+        services: agendaServices,
         barbers,
       };
       if (!demo) {
-        await saveAgenda({ shopId, agenda: updated, services:services.map(({id,nameInput,priceInput,activeInput,description})=>({
-          id,name:nameInput.value.trim(),price:priceInput.valueAsNumber,active:activeInput.checked,description,
-        })) });
+        const result = await saveAgenda({ shopId, agenda: updated, services: catalog });
+        savedAgenda = result.agenda;
         void refreshDay();
-        setup.hidden = Boolean(hasAvailability(updated));
+        setup.hidden = Boolean(hasAvailability(savedAgenda));
+      } else {
+        savedAgenda = updated;
       }
-      feedback.textContent = demo ? 'Disponibilidade simulada nesta tela.' : 'Disponibilidade salva.';
+      savedServices = savedAgenda.services;
+      message.textContent = editServices
+        ? (demo ? 'Serviços simulados nesta tela.' : 'Serviços salvos.')
+        : (demo ? 'Horários simulados nesta tela.' : 'Horários salvos.');
     } catch (error) {
-      feedback.textContent = error.message || 'Não foi possível salvar. Revise os horários.';
+      message.textContent = error.message || 'Não foi possível salvar. Confira os dados.';
     } finally {
-      button.disabled = false;
+      saving = button.disabled = servicesButton.disabled = false;
     }
   };
+  form.onsubmit = (event) => saveSection(event, 'hours');
+  servicesForm.onsubmit = (event) => saveSection(event, 'services');
+  if (location.hash === '#editar-servicos') servicesForm.closest('section').scrollIntoView();
 }
 
 async function loadShop() {
@@ -464,16 +520,13 @@ async function loadShop() {
   const publicSnapshot = await getDoc(doc(db, 'publicSites', shop.slug));
   const profile = publicSnapshot.exists() ? publicSnapshot.data() : {};
   showTeam = profile.config?.recursos?.escolherBarbeiro === true;
-  document.querySelector('a[href="#equipe"]').hidden = !showTeam;
-  document.querySelector('#equipe').hidden = !showTeam;
   banner.hidden = false;
   header.hidden = false;
   main.hidden = false;
   document.querySelector('#shop-banner-title').textContent = shop.status === 'published' ? 'BARBEARIA PUBLICADA' : 'RASCUNHO DA BARBEARIA';
   document.querySelector('#shop-banner-message').textContent = shop.status === 'published' ? 'Seu site está no ar.' : 'Seu site ainda não foi publicado.';
   document.querySelector('#shop-heading').textContent = profile.name || 'Sua barbearia';
-  const publicRelative = shop.status === 'published' ? `site.html?slug=${encodeURIComponent(shop.slug)}` : `site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`;
-  document.querySelector('#shop-site-link').href = publicRelative;
+  const publicRelative = shop.status === 'published' ? `/b/${encodeURIComponent(shop.slug)}` : `/site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`;
   setupShareBanner(new URL(publicRelative, location.href).href);
   document.querySelector('#edit-shop-link').href = `configurar-negocio.html?shopId=${encodeURIComponent(shopId)}`;
   const isOwner = membership.data().role === 'owner' && shop.ownerUid === auth.currentUser.uid;
@@ -486,16 +539,26 @@ async function loadShop() {
   let cursor;
   let historyVersion = 0;
   let nextPage;
+  let hasAnyRequest = false;
+  const updateShare = () => {
+    document.querySelector('#shop-share-banner').classList.toggle('first-steps', !hasAnyRequest);
+  };
   document.querySelector('#shop-history-panel').hidden = false;
   const stopQueue = onSnapshot(query(requests, where('status', '==', 'pending')), (snapshot) => {
     const appointments = [...snapshot.docs].sort((a, b) => Number(approvalStatus(b.data()) === 'pending') - Number(approvalStatus(a.data()) === 'pending') || (a.data().requestedAt?.toMillis() ?? 0) - (b.data().requestedAt?.toMillis() ?? 0));
     const pendingCount = appointments.filter((item) => approvalStatus(item.data()) === 'pending').length;
+    hasAnyRequest = hasAnyRequest || !snapshot.empty;
 
     const requestList = document.querySelector('#shop-appointments');
     requestList.replaceChildren();
     if (!appointments.length) requestList.append(textNode('p', 'Ainda não há pedidos de horário.', 'empty-state'));
     else appointments.forEach((appointment) => requestList.append(makeAppointmentRow(appointment, isOwner)));
-    document.querySelector('#shop-appointment-note').textContent = pendingCount + ' aguardando aprovação.';
+    const counter = document.querySelector('#shop-pending-count');
+    counter.textContent = pendingCount;
+    counter.hidden = !pendingCount;
+    document.title = (pendingCount ? '(' + pendingCount + ') ' : '') + (profile.name || 'Painel da barbearia') + ' · CorteCerto';
+    document.querySelector('#shop-appointment-note').textContent = pendingCount ? pendingCount + ' aguardando aprovação.' : 'Nenhum pedido aguardando aprovação.';
+    updateShare();
 
   }, () => {
     document.querySelector('#shop-appointment-note').textContent = 'Não foi possível acompanhar os pedidos.';
@@ -506,12 +569,14 @@ async function loadShop() {
     more.hidden = docs.length <= 20;
   }
   const stopHistory = onSnapshot(query(requests, ...historyQuery, limit(21)), (snapshot) => {
+    hasAnyRequest = hasAnyRequest || !snapshot.empty;
     historyVersion += 1;
     history.replaceChildren();
     historyNote.textContent = snapshot.empty ? 'Ainda não há decisões no histórico.' : '';
     appendHistory(snapshot.docs);
     nextPage = null;
     more.disabled = false;
+    updateShare();
   }, () => {
     historyNote.textContent = 'Não foi possível carregar o histórico.';
   });
@@ -572,24 +637,6 @@ async function loadShop() {
     void configureAgenda(profile);
   }
 
-  const team = document.querySelector('#shop-team');
-  team.replaceChildren();
-  (profile.barbers || []).forEach((barber) => {
-    const entry = document.createElement('div');
-    entry.append(textNode('span', barber.name.slice(0, 1).toUpperCase(), 'staff-avatar'), textNode('span', barber.name));
-    team.append(entry);
-  });
-  if (!team.childElementCount) team.append(textNode('p', 'Nenhum profissional cadastrado.', 'empty-state'));
-
-  const serviceList = document.querySelector('#shop-services');
-  serviceList.replaceChildren();
-  (profile.services || []).forEach((service) => {
-    const entry = document.createElement('div');
-    entry.append(textNode('span', service.name));
-    entry.append(textNode('small', Number(service.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })));
-    serviceList.append(entry);
-  });
-  if (!serviceList.childElementCount) serviceList.append(textNode('p', 'Nenhum serviço cadastrado.', 'empty-state'));
 }
 
 if (demo) {
@@ -601,23 +648,33 @@ if (demo) {
   document.querySelector('#shop-heading').textContent = 'Norte Barber';
   document.querySelector('#shop-signout').href = 'admin-login.html';
   document.querySelector('#shop-signout').textContent = 'Sair';
-  document.querySelector('#shop-site-link').href = 'site.html?demo=1';
   setupShareBanner(new URL('site.html?demo=1', location.href).href);
   document.querySelector('#edit-shop-link').href = 'configurar-negocio.html?demo=1';
-  void configureAgenda({ services: [{ id: 'corte', name: 'Corte clássico' }, { id: 'barba', name: 'Barba completa' }], barbers: [{ id: 'rafael', name: 'Rafael' }, { id: 'lucas', name: 'Lucas' }] });
+  void configureAgenda({ services: [{ id: 'corte', name: 'Corte clássico' }, { id: 'barba', name: 'Barba completa' }], barbers: [] });
 
   const example = (customerName, requestedTime, service, status) => makeAppointmentRow({ data: () => ({
-    customerName, requestedTime, status, barberSnapshot: { name: 'Rafael' }, serviceSnapshot: { name: service },
+    customerName, requestedTime, status, serviceSnapshot: { name: service },
   }) }, false);
   document.querySelector('#shop-appointments').replaceChildren(
     example('Marcos Lima', '10:30', 'Barba completa', 'pending'),
     example('Pedro Souza', '11:00', 'Corte + barba', 'pending'),
   );
   document.querySelector('#shop-history-panel').hidden = false;
+  const demoCount = document.querySelector('#shop-pending-count');
+  demoCount.textContent = '2';
+  demoCount.hidden = false;
+  document.querySelector('#shop-day-link').hidden = false;
+  document.querySelector('#shop-day-panel').hidden = false;
+  document.querySelector('#shop-day-date').value = dateToday();
+  document.querySelector('#shop-day-status').textContent = 'Exemplo de expediente e pedidos.';
+  document.querySelector('#shop-day-slots').replaceChildren(
+    textNode('li','09:30 · Ocupado','shop-slot-occupied'),
+    textNode('li','10:00 · Livre','shop-slot-free'),
+    textNode('li','10:30 · Ocupado','shop-slot-occupied'),
+  );
+  document.querySelector('#shop-share-banner').classList.remove('first-steps');
   document.querySelector('#shop-history').replaceChildren(example('João Silva', '09:30', 'Corte clássico', 'approved'));
   document.querySelector('#shop-appointment-note').textContent = 'Lista ilustrativa. Nenhuma ação é salva nesta demonstração.';
-  document.querySelector('#shop-team').innerHTML = '<div><span class="staff-avatar">R</span><span><b>Rafael</b><small>3 pedidos hoje</small></span></div><div><span class="staff-avatar">L</span><span><b>Lucas</b><small>2 pedidos hoje</small></span></div><div><span class="staff-avatar">G</span><span><b>Gabriel</b><small>3 pedidos hoje</small></span></div>';
-  document.querySelector('#shop-services').innerHTML = '<div><span><b>Corte clássico</b><small>30 min · R$ 45</small></span></div><div><span><b>Barba completa</b><small>30 min · R$ 35</small></span></div><div><span><b>Corte + barba</b><small>60 min · R$ 70</small></span></div>';
 } else {
   document.querySelector('#shop-signout').addEventListener('click', async (event) => {
     event.preventDefault();
@@ -639,7 +696,7 @@ if (demo) {
       }
       catch (error) {
         showError(error.code === 'permission-denied'
-          ? 'O Firestore ainda não recebeu as regras de acesso do CorteCerto.'
+          ? 'Não foi possível confirmar seu acesso a esta barbearia.'
           : 'Não foi possível carregar a barbearia. Verifique o link e tente novamente.');
       }
     });

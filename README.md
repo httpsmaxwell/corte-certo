@@ -6,9 +6,9 @@ Produto independente para cada barbearia criar uma página própria, configurar 
 
 ## Estado atual
 
-A integração inicial está preparada no código local: os donos podem criar tenants/vitrines, clientes podem pedir horários e os dois painéis leem dados com permissões diferentes. O Firestore foi criado em `southamerica-east1`, mas as regras em `firestore.rules` ainda não foram publicadas no Firebase.
+A agenda permite configurar serviços, duração, expediente, pausas e exceções. O cliente envia uma solicitação e a barbearia aprova ou recusa no painel. A disponibilidade considera a duração e a capacidade simultânea configurada.
 
-Depois de publicar as regras e validar os fluxos, o cadastro de barbearia e os pedidos podem gravar dados reais. Os pedidos continuam solicitações pendentes; não existe disponibilidade de horários nem confirmação/reserva automática. Não use dados reais antes de implantar e validar as regras.
+O teste é de **30 dias grátis**, sem cartão. O preço depois do teste está **a definir**. O projeto usa a arquitetura Netlify Free com Firebase Spark. A versão das regras ativa no Firebase ainda precisa ser comparada com `firestore.rules`.
 
 ## Áreas do sistema
 
@@ -17,7 +17,7 @@ O produto tem quatro interfaces principais:
 1. **CorteCerto público e cadastro:** `index.html` apresenta o serviço e direciona donos de barbearia para cadastro/configuração.
 2. **Administração da plataforma:** `admin-cortecerto.html` mostra tenants e pedidos para uma conta autorizada em `platformAdmins/{uid}`.
 3. **Painel da barbearia:** `admin-login.html` é a entrada do dono; `admin.html` mostra apenas dados do tenant permitido. Convites e papéis separados para funcionários ainda não estão implementados.
-4. **Site e pedidos do cliente:** `site.html?slug=...` mostra a vitrine de uma barbearia. `cliente-login.html` e `cliente-area.html` dão acesso aos pedidos do cliente.
+4. **Site e pedidos do cliente:** `/b/:slug` abre a vitrine da barbearia no Netlify. `site.html?slug=...` continua funcionando. Visitantes enviam pedidos sem cadastro. A área autenticada mostra os pedidos vinculados à conta do cliente.
 
 Os logins usam Firebase Authentication. As regras do Firestore limitam os dados por papel/tenant; publique-as conforme `FIREBASE.md` antes de usar dados reais.
 
@@ -29,28 +29,30 @@ python -m http.server 8000
 
 Depois acesse `http://localhost:8000/`.
 
+Use `site.html?demo=1` e `admin.html?demo=1` para conferir o fluxo visual com dados fictícios. A rota `/b/:slug` depende do redirecionamento configurado no Netlify.
+
 ## Escopo inicial recomendado
 
 - Cadastro e configuração guiada de uma barbearia.
-- Página pública com marca, descrição, serviços, equipe, horário e WhatsApp.
+- Página pública com serviços, horário, link de WhatsApp e pedido de horário.
 - Link público baseado em slug.
 - Pedido de horário sujeito à confirmação manual pela barbearia.
-- Proposta comercial em teste: 14 dias e depois R$ 39,90/mês, sem comissão por pedido. Preço ainda precisa ser validado com barbearias locais.
+- Teste de 30 dias grátis. Preço posterior a definir.
 
 ## Próximos passos técnicos
 
-1. Publicar e conferir as regras do Firestore conforme `FIREBASE.md`.
+1. Conferir a versão ativa das regras e dos índices do Firestore conforme `FIREBASE.md`.
 2. Cadastrar seu UID em `platformAdmins` pelo Console do Firebase para liberar o painel da plataforma.
 3. Fazer o primeiro cadastro de barbearia, publicar a vitrine e validar o acesso do dono.
 4. Exercitar pedidos pendentes e acesso a dados por cliente/barbearia antes de usar dados reais.
-5. Implementar convites/permissões da equipe e disponibilidade/confirmação segura antes de tratar pedidos como reservas.
+5. Testar disponibilidade, concorrência e aprovação no emulador antes de publicar alterações na agenda.
 6. Definir termos, privacidade, retenção e exclusão de dados antes de abrir cadastros reais.
 
 ## Estrutura
 
 - `index.html`: entrada do produto e criação/configuração local.
 - `configurar-negocio.html`: dados e contato da barbearia.
-- `configurar-servicos.html`: edição de serviços e preços.
+- `configurar-servicos.html`: mantém a etapa de cadastro legado e redireciona a edição de uma barbearia existente para Serviços no painel.
 - `configurar-aparencia.html`: cor de destaque e mensagem de boas-vindas.
 - `site.html`: prévia pública do site da barbearia.
 - `cliente-login.html` e `cliente-area.html`: autenticação e área do cliente (agendamentos pendentes).

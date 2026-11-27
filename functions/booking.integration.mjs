@@ -115,12 +115,24 @@ const winner = outcomes[0].result ? first : second;
 const loser = winner === first ? second : first;
 const winnerClient = winner === first ? clientA : clientB;
 const loserClient = winner === first ? clientB : clientA;
-const url = 'http://' + firestore + '/v1/projects/' + project + '/databases/(default)/documents/barbershops/' + a.shopId + '/appointments/' + winner;
+const requestsUrl = (shop) => firestoreUrl + '/barbershops/' + shop.shopId + '/appointments';
+const url = requestsUrl(a) + '/' + winner;
 const headers = (user) => ({Authorization:'Bearer ' + user.idToken});
 const read = await fetch(url,{headers:headers(winnerClient)});
 assert.equal(read.status,200);
 assert.equal((await read.json()).fields.status.stringValue,'approved');
 assert.equal((await fetch(url,{headers:headers(loserClient)})).status,403);
+for (const [shop, appointmentId, shopOwner, otherOwner] of [
+  [a, winner, ownerA, ownerB],
+  [b, other, ownerB, ownerA],
+]) {
+  const collectionUrl = requestsUrl(shop);
+  for (const path of [collectionUrl, collectionUrl + '/' + appointmentId]) {
+    assert.equal((await fetch(path,{headers:headers(shopOwner)})).status,200);
+    assert.equal((await fetch(path,{headers:headers(otherOwner)})).status,403);
+  }
+}
+console.log('Os dois donos leram e listaram os próprios pedidos; acesso cruzado retornou 403.');
 assert.equal((await decide(a,loser,ownerA,'declined')).result?.status,'declined');
 assert.equal((await decide(a,winner,ownerA,'cancelled')).result?.status,'cancelled');
 assert.ok((await available(a)).some(({time}) => time === '09:00'));
@@ -230,6 +242,7 @@ const bundleAgenda={...agenda,capacity:2,services:bundleServices,barbers:[{...ag
 assert.ok((await call('SaveAgenda',{shopId:bundleShop.shopId,agenda:bundleAgenda,services:bundleCatalog},ownerA)).result);
 const publicConfig=await call('Profile',{slug:bundleShop.slug});
 assert.deepEqual(publicConfig.result.services.map(s=>s.duration),[30,45]);
+assert.deepEqual(publicConfig.result.nextSlot,{date,time:'09:00',serviceId:'cut'});
 const bundleInput={slug:bundleShop.slug,date,serviceIds:['cut','beard']};
 const bundleAvailability=async()=> (await call('Availability',bundleInput)).result;
 const beforeBundle=await bundleAvailability();
@@ -244,6 +257,10 @@ assert.equal(active.length,2);
 assert.equal(held.filter(item=>item.error?.status==='FAILED_PRECONDITION').length,1);
 assert.ok(active.every(item=>item.holdUntil>Date.now()));
 assert.ok(!(await bundleAvailability()).slots.some(slot=>slot.time==='09:30'));
+const busyProfile=(await call('Profile',{slug:bundleShop.slug})).result;
+const availableCuts=(await call('Availability',{slug:bundleShop.slug,date,serviceIds:['cut']})).result.slots;
+assert.deepEqual(busyProfile.nextSlot,{date,time:availableCuts[0].time,serviceId:'cut'});
+assert.ok(!/customerName|customerPhone|appointmentId|holdUntil/.test(JSON.stringify(busyProfile)));
 assert.equal((await decide(bundleShop,active[0].appointmentId,ownerA)).result?.status,'approved');
 assert.equal((await decide(bundleShop,active[1].appointmentId,ownerA,'declined')).result?.status,'declined');
 assert.ok((await bundleAvailability()).slots.some(slot=>slot.time==='09:30'));

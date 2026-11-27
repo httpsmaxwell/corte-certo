@@ -1,19 +1,18 @@
 .landing .topbar nav { gap: 1rem; }
 .landing .topbar nav a { min-height: 44px; align-items: center; }
 .landing .topbar nav .landing-panel-link { display: inline-flex; text-decoration: underline; text-underline-offset: .2em; font-weight: 700; }
-.landing .topbar nav .landing-nav-demo { display: none; }
 
 .landing h1, .landing h2, .landing h3 { font-family: var(--display); margin: 0; line-height: 1.18; }
 .landing h1 { font-size: clamp(2.2rem, 5.3vw, 4.25rem); letter-spacing: -.01em; }
 .landing h1 em { color: var(--accent); font-style: normal; }
 .landing h2 { font-size: clamp(1.65rem, 3.2vw, 2.5rem); }
 .landing h3 { font-size: 1.06rem; }
-.landing-intro, .landing-demo, .landing-how, .landing-faq, .landing-offer { padding-block: clamp(2.4rem, 6vw, 5rem); }
+.landing-intro, .landing-demo, .landing-how, .landing-faq { padding-block: clamp(2.4rem, 6vw, 5rem); }
 .landing main > section + section { border-top: 1px solid var(--line); }
 .landing-intro { display: grid; gap: 1.5rem; }
 .landing-lead { color: var(--muted); max-width: 34rem; margin: .8rem 0 1.3rem; }
 .landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
-.landing-actions .button, .landing-offer .button { text-align: center; }
+.landing-actions .button { min-height: 44px; text-align: center; }
 .landing-text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; font-size: .875rem; }
 .landing-text-link:hover { color: var(--text); }
 .landing-phone { width: min(100%, 17rem); padding: .45rem; border: 1px solid #62664f; border-radius: 1.3rem; background: #24261e; }
@@ -43,16 +42,14 @@
 .steps-grid { list-style: none; display: grid; gap: .6rem; padding: 0; margin: 1rem 0 0; }
 .steps-grid li { display: flex; align-items: flex-start; gap: .65rem; padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--surface); }
 .steps-grid svg { flex: 0 0 auto; color: var(--accent); }
-.steps-grid p, .faq-grid p, .landing-offer p { color: var(--muted); margin: .35rem 0 0; font-size: .94rem; }
+.steps-grid p, .faq-grid p { color: var(--muted); margin: .35rem 0 0; font-size: .94rem; }
 .faq-grid { display: grid; gap: .4rem; margin-top: 1rem; }
 .faq-grid details { border-bottom: 1px solid var(--line); }
 .faq-grid summary { min-height: 44px; padding: .65rem .1rem; cursor: pointer; font-weight: 700; }
 .faq-grid summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .faq-grid p { margin: 0 0 .65rem; }
-.landing-offer .button { margin-top: .9rem; }
 
 @media (min-width: 680px) {
-  .landing .topbar nav .landing-nav-demo { display: inline-flex; }
   .landing-intro { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: center; }
   .landing-phone { justify-self: center; }
   .landing-demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

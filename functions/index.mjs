@@ -41,13 +41,15 @@ const holdMs = 15 * 60_000;
 
 async function settings(tx, shop, site) {
   const team = teamEnabled(site);
-  const preferred = (await tx.get(team ? agendaRef(shop) : singleRef(shop))).data();
-  const previous = preferred || (!team && (await tx.get(agendaRef(shop))).data());
-  const agenda = previous ? JSON.parse(previous.json) : null;
-  if (team || !agenda) return agenda;
-  const first = agenda.barbers.find(({id}) => id === 'solo') ?? agenda.barbers[0];
-  return { ...agenda, barbers: first ? [{ ...first, id:'solo', name:'Agenda da barbearia',
-    serviceIds:agenda.services.map(({id}) => id) }] : [] };
+  const primary = await tx.get(team ? agendaRef(shop) : singleRef(shop));
+  const fallback = !team && !primary.exists ? await tx.get(agendaRef(shop)) : null;
+  const agenda = (primary.data() ?? fallback?.data())?.json;
+  if (!agenda) return null;
+  const parsed = JSON.parse(agenda);
+  if (team) return parsed;
+  const first = parsed.barbers.find(({id}) => id === 'solo') ?? parsed.barbers[0];
+  return { ...parsed, barbers: first ? [{ ...first, id:'solo', name:'Agenda da barbearia',
+    serviceIds:parsed.services.map(({id}) => id) }] : [] };
 }
 
 async function owner(tx, shop, auth) {
@@ -92,14 +94,14 @@ function slotsFor(state, input, site) {
   const bundle=serviceBundle(state.agenda,site,ids);
   if (!bundle) return [];
   const enabled = teamEnabled(site);
-  const team = new Set((site.barbers ?? []).map(({id}) => id).filter((id) => id !== 'any'));
   try {
-    const bookings = state.bookings.map((entry) => enabled ? entry : { ...entry, barberId:'solo' });
+    const {bookings} = state;
     const agenda={...state.agenda,services:[{id:'bundle',duration:bundle.duration}],
       barbers:state.agenda.barbers.filter(barber=>ids.every(id=>barber.serviceIds.includes(id)))
         .map(barber=>({...barber,serviceIds:['bundle']}))};
     const slots = listSlots(agenda, { ...input, serviceId:'bundle',barberId: enabled ? input.barberId : 'solo', bookings: enabled ? bookings : [] });
     if (!enabled) return slots.filter(({start,end})=>hasCapacity(start,end,bookings,state.agenda.capacity));
+    const team = new Set((site.barbers ?? []).map(({id}) => id).filter((id) => id !== 'any'));
     const singleBookings = bookings.filter(({barberId}) => barberId === 'solo' && team.size);
     return slots.filter((slot) => (team.size ? team.has(slot.barberId) : slot.barberId === 'solo')
       && !singleBookings.some(({start,end}) => overlaps(slot.start,slot.end,start,end)));
@@ -124,12 +126,30 @@ export const bookingProfile = endpoint(({data}) => db.runTransaction(async(tx)=>
   const periods=agenda?.barbers.flatMap(entry=>entry.exceptions[today]??entry.weekly[weekday]??[])??[];
   const time=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Manaus',hour:'2-digit',minute:'2-digit'}).format(new Date());
   const next=periods.map(([from])=>from).filter(from=>from>time).sort()[0];
-  const services=(site.services??[]).filter(item=>item.active!==false).map(item=>({...item,duration:agenda?.services.find(s=>s.id===item.id)?.duration??item.duration??null}));
+  const services = (site.services ?? []).filter(({active}) => active !== false).map(({id,name,price,description,duration,active}) => ({
+    id, name, price, description, active,
+    duration: agenda?.services.find((service) => service.id === id)?.duration ?? duration ?? null,
+  }));
   const single=teamEnabled(site)?null:agenda?.barbers[0];
   const labels=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
   const hours=single?[1,2,3,4,5,6,0].filter(i=>single.weekly[i]?.length)
     .map(i=>labels[i]+' · '+single.weekly[i].map(([from,to])=>from+'–'+to).join(' e ')).join('\n'):null;
-  return {services,open:periods.some(([from,to])=>time>=from&&time<to),next:next??null,hours};
+  let nextSlot=null;
+  if(services.length && agenda) {
+    for(let offset=0;offset<7&&!nextSlot;offset++) {
+      const date=new Date(Date.parse(today+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
+      const hasHours = agenda.barbers.some((barber) => (barber.exceptions[date] ?? barber.weekly[(weekday + offset) % 7])?.length);
+      if (!hasHours) continue;
+      const state=await schedule(tx,shop,date,agenda);
+      for (const service of services) {
+        const slot = slotsFor(state, {serviceIds:[service.id],date,barberId:'any'}, site)[0];
+        if (slot && (!nextSlot || slot.time < nextSlot.time)) {
+          nextSlot = {date,time:slot.time,serviceId:service.id};
+        }
+      }
+    }
+  }
+  return {services,open:periods.some(([from,to])=>time>=from&&time<to),next:next??null,hours,nextSlot};
 },{readOnly:true}));
 
 export const bookingAvailability = endpoint(({data}) => db.runTransaction(async (tx) => {

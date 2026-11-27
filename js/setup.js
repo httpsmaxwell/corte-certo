@@ -30,7 +30,8 @@ if (platformAdmin) {
   const KEY = demoMode ? 'cortecerto.demo.v1' : `cortecerto.owner.draft.${currentUser?.uid || 'unknown'}${editingShopId ? '.' + editingShopId : ''}`;
   const nextStep = (page) => page + (editingShopId ? '?shopId=' + encodeURIComponent(editingShopId) : demoMode ? '?demo=1' : '');
   const back = document.querySelector('.setup-actions a');
-  if (back) back.href = nextStep(back.getAttribute('href'));
+  if (back) back.href = nextStep(editingShopId && document.querySelector('#appearance-form')
+    ? 'configurar-negocio.html' : back.getAttribute('href'));
   const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
@@ -69,8 +70,15 @@ if (platformAdmin) {
   const businessForm = document.querySelector('#business-form');
   const servicesForm = document.querySelector('#services-form');
   const appearanceForm = document.querySelector('#appearance-form');
+  if (editingShopId && (businessForm || appearanceForm)) {
+    document.querySelector('.stepper').hidden = true;
+    document.querySelector('.setup-card .eyebrow').textContent = businessForm ? 'DADOS DO SITE' : 'APARÊNCIA DO SITE';
+  }
 
   if (businessForm) {
+    if (editingShopId) {
+      businessForm.querySelector('[type="submit"]').textContent = 'Continuar para aparência';
+    }
     const shop = draft.shop || {};
     const teamEnabled = shop.config?.recursos?.escolherBarbeiro === true;
     document.querySelector('#setup-team').hidden = !teamEnabled;
@@ -85,7 +93,7 @@ if (platformAdmin) {
       if (slugify(name).length < 3 || !city) return;
       const barbers = teamEnabled ? String(data.get('barbers') || '').split('\n').map((name) => name.trim()).filter(Boolean).slice(0, 20) : (shop.barbers || []);
       draft.shop = { ...(draft.shop || {}), name, slug: editingShopId ? draft.shop?.slug : slugify(name), description: String(data.get('description') || '').trim() || 'Atendimento próximo e cuidado em cada detalhe.', city, neighborhood: String(data.get('neighborhood') || '').trim(), location: `BARBEARIA · ${city.toLocaleUpperCase('pt-BR')}`, address: [String(data.get('address') || '').trim(), city].filter(Boolean).join(', '), phone: String(data.get('phone') || '').trim(), hours: String(data.get('hours') || '').trim() || 'Segunda a sábado · 09h às 19h', barbers };
-      if (write(draft)) window.location.href = nextStep('configurar-servicos.html');
+      if (write(draft)) window.location.href = nextStep(editingShopId ? 'configurar-aparencia.html' : 'configurar-servicos.html');
     });
   }
 
@@ -192,8 +200,9 @@ if (platformAdmin) {
           name: draft.shop.name, description: draft.shop.description, city: draft.shop.city,
           neighborhood: draft.shop.neighborhood || '', address: draft.shop.address || '',
           phone: draft.shop.phone || '', tagline: draft.shop.tagline, accent: draft.shop.accent,
-          hours: draft.shop.hours || 'Segunda a sábado · 09h às 19h', services,
-          serviceIds: services.map((service) => service.id), barbers,
+          hours: draft.shop.hours || 'Segunda a sábado · 09h às 19h',
+          ...(!editingShopId && {services, serviceIds: services.map((service) => service.id)}),
+          barbers,
           barberIds: barbers.map((barber) => barber.id), updatedAt: serverTimestamp(),
         };
         if (editingShopId) {
@@ -213,7 +222,7 @@ if (platformAdmin) {
         button.disabled = false;
         button.textContent = 'Ver meu site →';
         error.textContent = saveError.code === 'permission-denied'
-          ? 'Não foi possível salvar. Publique as regras de firestore.rules ou escolha um link que ainda não esteja em uso.'
+          ? 'Não foi possível salvar com esta conta. Confira o acesso à barbearia ou tente outro link.'
           : saveError.code === 'already-exists'
             ? 'Este link já está em uso. Volte e escolha outro nome para sua barbearia.'
             : 'Não foi possível salvar a barbearia. Confira sua conexão e tente novamente.';

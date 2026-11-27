@@ -8,7 +8,7 @@ const $=selector=>document.querySelector(selector);
 const params=new URLSearchParams(location.search);
 const demo=params.get('demo')==='1';
 const preview=params.get('preview')==='1';
-const slug=params.get('slug');
+const slug=params.get('slug') ?? location.pathname.match(/^\/b\/([a-zA-Z0-9_-]{1,100})\/?$/)?.[1];
 const contactKey='cortecerto.booking.contact';
 const demoProfile={
   slug:'estudio-norte',name:'Estúdio Norte',address:'Adrianópolis, Manaus / AM',
@@ -17,7 +17,7 @@ const demoProfile={
 };
 let shop;
 let view=0;
-let week=0;
+let lastWeek=0;
 let slots={};
 let dayStates={};
 let chosenDay='';
@@ -30,12 +30,13 @@ let quote=null;
 let slotTimer;
 let today=manausToday();
 const selected=new Set();
-const steps=['Escolha os serviços','Escolha dia e horário','Seus dados','Confira o pedido'];
-const regions=['#booking-services','#booking-schedule','#booking-contact','#booking-review'];
+const steps=['Escolha os serviços','Escolha dia e horário','Seus dados'];
+const regions=['#booking-services','#booking-schedule','#booking-contact'];
 const next=$('#booking-next');
 const back=$('#booking-back');
 const form=$('#booking-form');
 const professional=$('#booking-barber');
+const moreDays=$('#booking-more-days');
 
 function node(tag,text,parent) {
   const element=document.createElement(tag);
@@ -170,6 +171,22 @@ function renderShop() {
   $('#booking-barber-field').hidden=!teamEnabled()||professional.options.length<2;
   renderCatalog();
 }
+function setNextSlot(nextSlot) {
+  const target=$('#shop-next-slot');
+  target.hidden=!nextSlot;
+  if(!nextSlot)return;
+  const tomorrow=shiftDay(today,1);
+  const label=nextSlot.date===today?'hoje':nextSlot.date===tomorrow?'amanhã':formatDate(nextSlot.date);
+  target.textContent='Próximo horário: '+label+', '+nextSlot.time;
+  target.onclick=()=>{
+    start(nextSlot.serviceId);
+    professional.value='any';
+    chosenDay=nextSlot.date;
+    chosenTime=nextSlot.time;
+    openView(2);
+    void loadSlots();
+  };
+}
 function openView(step,focus=true) {
   view=step;
   if(step!==2)clearTimeout(slotTimer);
@@ -177,30 +194,30 @@ function openView(step,focus=true) {
   $('#shop-front').hidden=step!==0;
   $('#booking-view').hidden=step===0;
   $('#shop-footer').hidden=step!==0;
-  form.hidden=step===5;
-  $('#booking-success').hidden=step!==5;
+  form.hidden=step===4;
+  $('#booking-success').hidden=step!==4;
   if(step===0)return;
-  $('#booking-progress').hidden=step===5;
-  if(step===5){$('#booking-title').focus();return;}
-  $('#booking-step').textContent='Passo '+step+' de 4';
+  $('#booking-progress').hidden=step===4;
+  if(step===4){$('#booking-title').focus();return;}
+  $('#booking-step').textContent='Passo '+step+' de 3';
   $('#booking-progress').value=step;
   $('#booking-title').textContent=steps[step-1];
   regions.forEach((selector,index)=>{$(selector).hidden=index!==step-1;});
-  next.textContent=step===4?'Confirmar pedido':'Continuar';
+  next.textContent=step===3?'Enviar pedido':'Continuar';
   next.disabled=step===1?!selected.size:step===2?!chosenTime:false;
-  if(step===4)summary($('#review-summary'),reviewDetails(currentServices(),chosenDay,chosenTime,quote??totals()));
+  if(step===3)summary($('#review-summary'),reviewDetails(currentServices(),chosenDay,chosenTime,quote??totals()));
   if(focus)$('#booking-title').focus();
 }
 function start(id) {
   if(id){selected.clear();selected.add(id);}
-  chosenDay='';chosenTime='';week=0;quote=null;requestId=null;
+  chosenDay='';chosenTime='';lastWeek=0;slots={};dayStates={};quote=null;requestId=null;
   renderCatalog();
   openView(1);
 }
 function dayStrip(dates) {
   const strip=$('#booking-days');
+  const scrollLeft=strip.scrollLeft;
   strip.replaceChildren();
-  $('#booking-week').textContent=dates.length?formatDate(dates[0]).slice(0,5)+' a '+formatDate(dates.at(-1)).slice(0,5):'';
   for(const date of dates) {
     const label=formatDay(date);
     const item=button('',()=>{
@@ -213,8 +230,16 @@ function dayStrip(dates) {
     const state=item.disabled?(dayStates[date]==='closed'?'Fechado':'Sem vagas'):'Disponível';
     item.setAttribute('aria-label',label+' · '+state);
     node('small',label.split('.')[0].slice(0,3),item);
-    node('strong',date.slice(-2),item);
+    node('strong',formatDate(date).slice(0,5),item);
     if(item.disabled)node('small',state,item).className='shop-day-state';
+  }
+  strip.scrollLeft=scrollLeft;
+  const chosen=strip.querySelector('[aria-pressed="true"]');
+  if(chosen) {
+    const item=chosen.getBoundingClientRect();
+    const rail=strip.getBoundingClientRect();
+    if(item.right>rail.right)strip.scrollLeft+=item.right-rail.right;
+    if(item.left<rail.left)strip.scrollLeft-=rail.left-item.left;
   }
 }
 function renderTimes() {
@@ -239,35 +264,49 @@ function renderTimes() {
   }
   next.disabled=!chosenTime;
 }
-async function loadSlots() {
+async function loadSlots(week=0,append=false) {
   if(view!==2 || !selected.size)return;
   clearTimeout(slotTimer);
   const generation=++availabilityVersion;
   const dates=Array.from({length:7},(_,i)=>week+i).filter(i=>i<=90).map(i=>shiftDay(today,i));
   const status=$('#slot-message');
+  const whatsapp=$('#slot-whatsapp');
   status.textContent='Buscando horários…';
   next.disabled=true;
-  $('#booking-days').replaceChildren();
-  $('#time-options').replaceChildren();
-  $('#booking-dates-prev').disabled=week===0;
-  $('#booking-dates-next').disabled=week>=84;
+  if(!append){$('#booking-days').replaceChildren();$('#time-options').replaceChildren();moreDays.hidden=true;}
+  whatsapp.hidden=true;
+  moreDays.disabled=true;
   try {
     const response=demo ? {days:Object.fromEntries(dates.map(date=>[date,[{time:'09:00'},{time:'10:30'},{time:'14:00'}]])),dayStates:{},...totals()}
       : await availability({slug:shop.slug,serviceIds:[...selected],date:dates[0],dates,...(teamEnabled()?{barberId:professional.value}:{})});
     if(view!==2||generation!==availabilityVersion)return;
-    slots=response.days;
-    dayStates=response.dayStates;
+    const addedDays=append && week>lastWeek;
+    lastWeek=append ? Math.max(lastWeek,week) : week;
+    slots=append ? {...slots,...response.days} : response.days;
+    dayStates=append ? {...dayStates,...response.dayStates} : response.dayStates;
     quote={duration:response.duration,price:response.price};
-    if(response.refreshAt)slotTimer=setTimeout(()=>void loadSlots(),Math.max(500,response.refreshAt-Date.now()+150));
-    if(!slots[chosenDay]?.length)chosenDay='';
+    if(response.refreshAt)slotTimer=setTimeout(()=>void loadSlots(week,true),Math.max(500,response.refreshAt-Date.now()+150));
+    const displayed=Object.keys(slots).sort();
+    if(!slots[chosenDay]?.length)chosenDay=displayed.find(date=>slots[date]?.length)??'';
     if(!slots[chosenDay]?.some(slot=>slot.time===chosenTime))chosenTime='';
-    dayStrip(dates);renderTimes();
-    status.textContent=dates.some(date=>slots[date]?.length)?'Escolha um dia e horário.':'Sem horários livres nestes dias.';
+    dayStrip(displayed);renderTimes();
+    if(addedDays) {
+      const rail=$('#booking-days');
+      const firstNewDay=rail.children[week];
+      if(firstNewDay)rail.scrollLeft+=firstNewDay.getBoundingClientRect().left-rail.getBoundingClientRect().left;
+    }
+    const hasSlots=displayed.some(date=>slots[date]?.length);
+    status.textContent=hasSlots?'Escolha um dia e horário.':'Sem horários livres nestes dias.';
+    exposeLink('#slot-whatsapp',hasSlots?'':messageUrl(getDestination(),'Olá! Não encontrei horário disponível pelo site. Podemos combinar um horário?'));
+    moreDays.hidden=lastWeek>=84;
   } catch(e) {
     if(view!==2||generation!==availabilityVersion)return;
     chosenTime='';
-    status.textContent=e.message||'Não foi possível buscar horários.';
-    button('Tentar novamente',()=>void loadSlots(),$('#time-options'));
+    status.textContent='Não foi possível buscar horários. Tente novamente.';
+    $('#time-options').replaceChildren();
+    button('Tentar novamente',()=>void loadSlots(week,append),$('#time-options'));
+  } finally {
+    if(generation===availabilityVersion)moreDays.disabled=false;
   }
 }
 function readContact() {
@@ -287,10 +326,14 @@ async function refreshProfile() {
     if(page.hours)shop.hours=page.hours;
     $('#hours-copy').textContent=displayHours(shop.hours||'Horário não informado.');
     $('#shop-open-status').textContent=page.open?'Aberto agora':page.next?'Abre às '+page.next:'Fechado agora';
+    setNextSlot(page.nextSlot);
     for(const id of selected)if(!catalog().some(s=>s.id===id))selected.delete(id);
     if(!sending)renderCatalog();
   }catch{
-    if(shop===current)$('#shop-open-status').textContent='';
+    if(shop===current) {
+      $('#shop-open-status').textContent='';
+      setNextSlot(null);
+    }
   }
 }
 async function send() {
@@ -311,12 +354,13 @@ async function send() {
     if(!demo)try{localStorage.setItem(contactKey,JSON.stringify({name:customerName,phone:customerPhone}));}catch{}
     $('#booking-step').textContent='';
     $('#booking-title').textContent='Pedido enviado';
-    $('#success-status').textContent=demo?'Demonstração: nenhum pedido foi gravado.':result.status==='approved'?'Horário confirmado.':
-      result.status==='pending'?'Aguardando confirmação da barbearia.':'Pedido já registrado. Fale com a barbearia.';
+    $('#success-status').textContent=demo?'Demonstração: nenhum pedido foi gravado.':
+      result.status==='pending'?'Pedido enviado — aguardando confirmação da barbearia.':'Pedido já registrado. Fale com a barbearia.';
+    $('#success-hold').hidden=result.status!=='pending'||!(result.holdUntil>Date.now());
     summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
     const message=bookingMessage({shop:shop.name,customerName,customerPhone,services:services.map(s=>s.name).join(' + '),date,time});
     exposeLink('#booking-whatsapp',demo?'':messageUrl(getDestination(),message));
-    openView(5);
+    openView(4);
   } catch(e) {
     if(e.code==='failed-precondition'){
       chosenTime='';
@@ -329,7 +373,7 @@ async function send() {
     sending=false;
     back.disabled=false;
     next.disabled=view===2?!chosenTime:false;
-    next.textContent=view===4?'Confirmar pedido':'Continuar';
+    next.textContent=view===3?'Enviar pedido':'Continuar';
   }
 }
 form.addEventListener('submit',event=>{
@@ -341,8 +385,8 @@ form.addEventListener('submit',event=>{
     if(!$('#customer-name').value.trim()||!whatsappNumber($('#customer-phone').value)){
       error('Informe seu nome e um WhatsApp válido com DDD.');return;
     }
-    openView(4);
-  }else if(view===4)void send();
+    void send();
+  }
 });
 back.addEventListener('click',()=>{
   openView(view-1);
@@ -350,8 +394,7 @@ back.addEventListener('click',()=>{
 });
 $('#start-booking').addEventListener('click',()=>start());
 $('#return-front').addEventListener('click',()=>{selected.clear();renderCatalog();openView(0);$('#start-booking').focus();});
-$('#booking-dates-prev').addEventListener('click',()=>{week=Math.max(0,week-7);void loadSlots();});
-$('#booking-dates-next').addEventListener('click',()=>{week=Math.min(84,week+7);void loadSlots();});
+moreDays.addEventListener('click',()=>void loadSlots(lastWeek+7,true));
 professional.addEventListener('change',()=>{chosenTime='';requestId=null;void loadSlots();});
 for(const selector of ['#customer-name','#customer-phone'])$(selector).addEventListener('input',()=>{requestId=null;});
 $('#publish-site').addEventListener('click',async()=>{
@@ -414,6 +457,7 @@ try {
     }
   }
   renderShop();
+  $('#site-loading').hidden=true;
   $('#site-load-error').hidden=true;
   $('#shop-main').hidden=false;
   $('#shop-footer').hidden=false;
@@ -426,5 +470,8 @@ try {
     }
   });
 } catch(e) {
-  $('#site-load-error').textContent=e.code==='permission-denied'?'Esta barbearia está indisponível.':e.message;
+  $('#site-loading').hidden=true;
+  $('#site-load-error').hidden=false;
+  $('#site-load-error').textContent=['permission-denied','not-found'].includes(e.code)||/não encontrada|indisponível/i.test(e.message)
+    ? 'Barbearia não encontrada.' : 'Não foi possível abrir esta barbearia. Tente novamente.';
 }

@@ -9,3 +9,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/b/:slug"
+  to = "/site.html?slug=:slug"
+  status = 200
