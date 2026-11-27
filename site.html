@@ -2,87 +2,84 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11110f">
-  <title>Site da Barbearia — CorteCerto</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Barbearia · CorteCerto</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
-<link rel="stylesheet" href="css/cliente-ux.css">
+  <link rel="stylesheet" href="css/public-booking.css">
 </head>
-<body class="public-site">
-  <div class="demo-banner" id="demo-banner" hidden><strong id="banner-title">PRÉVIA</strong><span id="banner-message"></span><button class="text-link" id="publish-site" type="button" hidden>Publicar meu site →</button><a id="preview-edit-link" href="configurar-negocio.html">Editar informações</a><a href="index.html">CorteCerto</a></div>
-  <div class="demo-banner" id="site-load-error" hidden></div>
-  <header class="public-header" hidden><a class="public-brand" id="public-brand" href="#inicio">NORTE<span>BARBER</span></a><nav><a href="#servicos">Serviços</a><a href="#sobre">Sobre</a><a href="cliente-login.html" id="client-login-link" class="client-login-link">Entrar</a><a class="button button-small button-light" href="#pedido">Agendar</a></nav></header>
-  <main id="inicio" hidden>
-    <section class="public-hero"><div class="public-hero-content"><span class="eyebrow" id="public-location">BARBEARIA · MANAUS</span><h1 id="public-title">Corte no capricho.<br><em>Do seu jeito.</em></h1><p id="public-description">Um bom corte muda o dia. Apareça para tomar um café e sair de visual novo.</p><a class="button button-light" href="#pedido">Escolher serviço <span aria-hidden="true">↓</span></a></div><div class="hero-badge"><span>✦</span><b>Seu estilo<br>em boas mãos</b></div></section>
-    <section class="public-content wrap" id="servicos"><div class="public-section-title"><div><span class="eyebrow">NOSSO MENU</span><h2>Serviços feitos<br>com atenção.</h2></div><span>Qualidade em cada detalhe.</span></div><div class="service-list" id="service-list"></div></section>
-    <section class="public-about" id="sobre"><div class="wrap about-grid"><span class="about-symbol">✳</span><div><span class="eyebrow">BOM TE VER POR AQUI</span><h2>Mais que um corte.<br>Um tempo pra você.</h2><p id="about-copy">Atendimento próximo, ambiente confortável e aquele cuidado que faz diferença.</p></div><div class="about-hours"><span class="eyebrow">FUNCIONAMENTO</span><b id="hours-copy">Segunda a sábado<br>09h às 19h</b><span id="public-address">Manaus, AM</span></div></div></section>
-    <section class="booking-section wrap" id="pedido">
-      <div class="booking-copy">
-        <span class="eyebrow">ÁREA DO CLIENTE</span>
-        <h2>Agende seu horário</h2>
-        <p>Escolha um horário disponível e envie o pedido. A barbearia decide se pode confirmar.</p>
-        <aside class="booking-summary" aria-labelledby="booking-summary-title">
-          <h3 id="booking-summary-title">Seu pedido</h3>
-          <dl>
-            <div><dt>Serviço</dt><dd id="summary-service">A escolher</dd></div>
-            <div hidden><dt>Profissional</dt><dd id="summary-barber">Sem preferência</dd></div>
-            <div><dt>Dia e horário</dt><dd id="summary-time">A escolher</dd></div>
-          </dl>
-        </aside>
-      </div>
-      <form class="booking-card" id="booking-form">
-        <fieldset class="booking-group">
-          <legend>1. Serviço</legend>
-          <label for="booking-service">Serviço</label>
-          <select id="booking-service" name="service" required><option value="">Selecione um serviço</option></select>
-          <p id="booking-service-meta" role="status"></p>
-          <div id="booking-barber-field" hidden>
-            <label for="booking-barber">Profissional</label>
-            <select id="booking-barber" name="barber"><option value="">Selecione um profissional</option></select>
-          </div>
-        </fieldset>
-        <fieldset class="booking-group" id="booking-schedule" hidden>
-          <legend>2. Dia e horário</legend>
-          <div class="booking-date-nav"><button type="button" id="booking-dates-prev">Dias anteriores</button><button type="button" id="booking-dates-next">Próximos dias</button></div>
-          <div id="booking-days" class="booking-days" role="group" aria-label="Dias disponíveis"></div>
-          <input id="booking-date" name="date" type="hidden">
-          <span id="slots-label">Horários disponíveis</span>
-          <p id="slot-message" role="status"></p>
-          <div class="time-options" id="time-options" role="group" aria-labelledby="slots-label"></div>
-          <input id="booking-time" name="time" type="hidden">
-          <div class="field-error" id="time-error" role="alert" hidden>Escolha um horário para continuar.</div>
-        </fieldset>
-        <fieldset class="booking-group" id="booking-contact" hidden>
-          <legend>3. Seus dados</legend>
-          <label for="customer-name">Seu nome</label>
-          <input id="customer-name" name="customerName" autocomplete="name" maxlength="80" required>
-          <label for="customer-phone">WhatsApp</label>
-          <input id="customer-phone" name="customerPhone" type="tel" autocomplete="tel" maxlength="24" required>
-        </fieldset>
-        <button class="button button-primary button-full" id="booking-submit" type="submit" hidden>Revisar pedido</button>
-        <section id="booking-review" hidden aria-labelledby="booking-review-title">
-          <h3 id="booking-review-title" tabindex="-1">Revise sua solicitação</h3>
-          <dl>
-            <div><dt>Serviço</dt><dd id="review-service"></dd></div>
-            <div hidden><dt>Profissional</dt><dd id="review-barber"></dd></div>
-            <div><dt>Dia e horário</dt><dd id="review-time"></dd></div>
-            <div><dt>Contato</dt><dd id="review-contact"></dd></div>
-          </dl>
-          <p class="booking-review-note">O pedido fica aguardando confirmação da barbearia.</p>
-          <div class="booking-review-actions">
-            <button class="button booking-edit" id="booking-edit" type="button">Editar dados</button>
-            <button class="button button-primary" id="booking-confirm" type="button">Enviar solicitação</button>
-          </div>
+<body class="shop-public">
+  <div class="shop-shell">
+    <p id="site-load-error" role="status">Carregando a barbearia…</p>
+    <header id="demo-banner" class="shop-notice" hidden>
+      <strong id="banner-title"></strong>
+      <span id="banner-message" role="status"></span>
+      <a id="preview-edit-link" hidden>Editar site</a>
+      <button id="publish-site" type="button" hidden>Publicar meu site</button>
+    </header>
+    <main id="shop-main" hidden>
+      <section id="shop-front" aria-labelledby="public-title">
+        <header class="shop-top">
+          <h1 id="public-title"></h1>
+          <p id="public-address"></p>
+          <a id="map-link" hidden target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>
+          <p id="shop-open-status" class="shop-status" role="status"></p>
+          <button id="start-booking" class="shop-primary" type="button">Agendar horário</button>
+        </header>
+        <section class="shop-card" aria-labelledby="services-title">
+          <h2 id="services-title">Serviços</h2>
+          <ul id="service-list" class="shop-list"></ul>
         </section>
-        <p class="form-legal" id="booking-legal">Os horários dependem da confirmação da barbearia.</p>
-        <div class="form-success" id="booking-success" role="status" tabindex="-1" hidden></div>
-      </form>
-    </section>
-  </main>
-  <footer class="public-footer" hidden><a class="public-brand" id="footer-brand" href="#inicio">NORTE<span>BARBER</span></a><span>Um site criado com CorteCerto</span></footer>
+      </section>
+      <section id="booking-view" class="shop-card" hidden aria-labelledby="booking-title">
+        <header class="booking-header">
+          <p id="booking-step"></p>
+          <progress id="booking-progress" max="4" value="1" aria-label="Progresso do pedido"></progress>
+          <h1 id="booking-title" tabindex="-1"></h1>
+        </header>
+        <form id="booking-form">
+          <section id="booking-services">
+            <fieldset id="booking-service-options"><legend class="shop-sr-only">Serviços</legend></fieldset>
+            <p id="booking-total" class="shop-total" role="status"></p>
+          </section>
+          <section id="booking-schedule" hidden>
+            <label id="booking-barber-field" hidden>Profissional<select id="booking-barber"></select></label>
+            <div class="shop-date-nav"><button type="button" id="booking-dates-prev">Dias anteriores</button><button type="button" id="booking-dates-next">Próximos dias</button></div>
+            <div id="booking-days" class="shop-days" role="group" aria-label="Dias disponíveis"></div>
+            <p id="slot-message" role="status"></p>
+            <div id="time-options" class="shop-times" role="group" aria-label="Horários disponíveis"></div>
+          </section>
+          <section id="booking-contact" hidden>
+            <label>Nome<input id="customer-name" name="customerName" autocomplete="name" maxlength="80"></label>
+            <label>WhatsApp<input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="24" placeholder="(92) 99999-9999"></label>
+            <p>Os dados ficam salvos neste dispositivo para o próximo pedido.</p>
+          </section>
+          <section id="booking-review" hidden>
+            <dl id="review-summary" class="shop-summary"></dl>
+            <p>A barbearia precisa confirmar seu pedido. A vaga fica separada por até 15 minutos.</p>
+          </section>
+          <p id="booking-error" role="alert" hidden></p>
+          <footer class="booking-actions">
+            <button id="booking-back" class="shop-secondary" type="button">Voltar</button>
+            <button id="booking-next" class="shop-primary" type="submit">Continuar</button>
+          </footer>
+        </form>
+        <section id="booking-success" hidden aria-labelledby="success-title">
+          <h2 id="success-title" tabindex="-1">Pedido enviado</h2>
+          <p id="success-status" role="status"></p>
+          <dl id="success-summary" class="shop-summary"></dl>
+          <a id="booking-whatsapp" class="shop-primary" hidden target="_blank" rel="noopener noreferrer">Avisar pelo WhatsApp</a>
+          <button id="return-front" class="shop-secondary" type="button">Voltar à vitrine</button>
+        </section>
+      </section>
+    </main>
+    <footer id="shop-footer" class="shop-footer" hidden>
+      <div><strong>Funcionamento</strong><p id="hours-copy"></p></div>
+      <a id="shop-whatsapp" hidden target="_blank" rel="noopener noreferrer">WhatsApp da barbearia</a>
+    </footer>
+  </div>
   <script type="module" src="js/site.js"></script>
 </body>
 </html>

@@ -1,430 +1,394 @@
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { doc, getDoc, onSnapshot, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { auth, db } from './firebase.js';
-import { availability, requestBooking } from './booking-api.js';
+import { doc,getDoc,onSnapshot,serverTimestamp,writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {auth,db} from './firebase.js';
+import {availability,getBookingProfile,requestBooking} from './booking-api.js';
+import {formatPrice,formatDate,formatDay,manausToday,shiftDay,whatsappNumber,messageUrl,bookingMessage} from './booking-format.js';
 
-const params = new URLSearchParams(location.search);
-const demo = params.get('demo') === '1';
-const slug = params.get('slug');
-const preview = params.get('preview') === '1';
-const sample = {
-  shopId: null,
-  slug: 'estudio-norte',
-  status: 'published',
-  name: 'Norte Barber',
-  location: 'BARBEARIA · MANAUS',
-  description: 'Um bom corte muda o dia. Apareça para tomar um café e sair de visual novo.',
-  address: 'Manaus, AM',
-  hours: 'Segunda a sábado · 09h às 19h',
-  tagline: 'Seu estilo. Sem complicação.',
-  barbers: ['Rafael', 'Lucas', 'Gabriel'].map((name, index) => ({ id: `barber-${index}`, name })),
-  services: [
-    { id: 'classic', name: 'Corte clássico', description: 'Corte personalizado com acabamento na régua.', price: 45 },
-    { id: 'beard', name: 'Barba completa', description: 'Toalha quente, cuidado e acabamento.', price: 35 },
-    { id: 'combo', name: 'Corte + barba', description: 'O combo completo para renovar o visual.', price: 70 },
-    { id: 'kids', name: 'Corte infantil', description: 'Cuidado e paciência para os pequenos.', price: 35 },
-  ],
-  serviceIds: ['classic', 'beard', 'combo', 'kids'],
-  barberIds: ['barber-0', 'barber-1', 'barber-2'],
+const $=selector=>document.querySelector(selector);
+const params=new URLSearchParams(location.search);
+const demo=params.get('demo')==='1';
+const preview=params.get('preview')==='1';
+const slug=params.get('slug');
+const contactKey='cortecerto.booking.contact';
+const demoProfile={
+  slug:'estudio-norte',name:'Estúdio Norte',address:'Adrianópolis, Manaus / AM',
+  hours:'Seg a sáb · 09:00–18:00',theme:'classico',
+  services:[{id:'corte',name:'Corte clássico',duration:30,price:45},{id:'barba',name:'Barba completa',duration:20,price:35}],
 };
+let shop;
+let view=0;
+let week=0;
+let slots={};
+let dayStates={};
+let chosenDay='';
+let chosenTime='';
+let availabilityVersion=0;
+let sending=false;
+let requestId=null;
+let firstSnapshot=true;
+let quote=null;
+let slotTimer;
+let today=manausToday();
+const selected=new Set();
+const steps=['Escolha os serviços','Escolha dia e horário','Seus dados','Confira o pedido'];
+const regions=['#booking-services','#booking-schedule','#booking-contact','#booking-review'];
+const next=$('#booking-next');
+const back=$('#booking-back');
+const form=$('#booking-form');
+const professional=$('#booking-barber');
 
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const errorBox = document.querySelector('#site-load-error');
-const banner = document.querySelector('#demo-banner');
-const bannerTitle = document.querySelector('#banner-title');
-const bannerMessage = document.querySelector('#banner-message');
-const publishButton = document.querySelector('#publish-site');
-const form = document.querySelector('#booking-form');
-const serviceSelect = document.querySelector('#booking-service');
-const barberSelect = document.querySelector('#booking-barber');
-const dateInput = document.querySelector('#booking-date');
-const timeOptions = document.querySelector('#time-options');
-const timeInput = document.querySelector('#booking-time');
-const timeError = document.querySelector('#time-error');
-const successBox = document.querySelector('#booking-success');
-const nameInput = document.querySelector('#customer-name');
-const phoneInput = document.querySelector('#customer-phone');
-let shop = null;
-
-function showLoadError(text) {
-  errorBox.textContent = text;
-  errorBox.hidden = false;
-  document.querySelector('main').hidden = true;
-  document.querySelector('.public-header').hidden = true;
-  document.querySelector('.public-footer').hidden = true;
+function node(tag,text,parent) {
+  const element=document.createElement(tag);
+  if(text)element.textContent=text;
+  if(parent)parent.append(element);
+  return element;
 }
-
-function renderShop(profile) {
-  shop = profile;
-  const safeName = escapeHtml(profile.name);
-  if (profile.accent) document.documentElement.style.setProperty('--accent', profile.accent);
-  if (['classico','clean','urbano'].includes(profile.theme)) document.body.dataset.shopTheme=profile.theme;
-  document.title = `${profile.name} — ${demo ? 'demonstração CorteCerto' : 'Barbearia'}`;
-  document.querySelector('#public-brand').innerHTML = `${safeName}<span>BARBEARIA</span>`;
-  document.querySelector('#footer-brand').innerHTML = `${safeName}<span>BARBEARIA</span>`;
-  document.querySelector('#public-location').textContent = profile.location || `BARBEARIA · ${(profile.city || 'MANAUS').toLocaleUpperCase('pt-BR')}`;
-  document.querySelector('#public-title').textContent = profile.tagline || `${profile.name}. Do seu jeito.`;
-  document.querySelector('#public-description').textContent = profile.description || 'Atendimento próximo e cuidado em cada detalhe.';
-  document.querySelector('#about-copy').textContent = profile.description || 'Atendimento próximo e cuidado em cada detalhe.';
-  document.querySelector('#public-address').textContent = profile.address || [profile.neighborhood, profile.city].filter(Boolean).join(', ') || 'Manaus, AM';
-  document.querySelector('#hours-copy').textContent = profile.hours || 'Segunda a sábado · 09h às 19h';
-  const accountLink = document.querySelector('#client-login-link');
-  accountLink.textContent = auth.currentUser && !demo ? 'Meus pedidos' : 'Entrar';
-  accountLink.href = demo ? 'cliente-login.html?demo=1' : auth.currentUser
-    ? 'cliente-area.html' : `cliente-login.html?return=shop&slug=${encodeURIComponent(profile.slug)}`;
-
-  renderServices(profile);
-
-  const barbers = [{ id: 'any', name: 'Sem preferência' }, ...(profile.barbers || []).filter(({id}) => id !== 'any')];
-  for (const barber of barbers) {
-    const option = document.createElement('option');
-    option.value = barber.id;
-    option.textContent = barber.name;
-    barberSelect.append(option);
-  }
-  barberSelect.value = 'any';
-  document.querySelector('#booking-legal').textContent = demo
-    ? 'Demonstração: nenhum pedido será salvo.'
-    : 'A barbearia precisa confirmar o horário. Você pode avisá-la pelo WhatsApp após enviar.';
-  document.querySelector('main').hidden = false;
-  document.querySelector('.public-header').hidden = false;
-  document.querySelector('.public-footer').hidden = false;
+function button(text,action,parent) {
+  const element=node('button',text,parent);
+  element.type='button';
+  element.addEventListener('click',action);
+  return element;
 }
-
-function renderServices(profile) {
-  const selected=serviceSelect.value;
-  const list=document.querySelector('#service-list');
-  list.replaceChildren();
-  serviceSelect.replaceChildren(new Option('Selecione um serviço',''));
-  for (const service of (profile.services || []).filter(({active}) => active !== false)) {
-    const item = document.createElement('article');
-    item.className = 'service-item';
-    item.innerHTML = `<div><h3>${escapeHtml(service.name)}</h3><p>${escapeHtml(service.description)}</p></div><strong>${Number(service.price).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>`;
-    list.append(item);
-    const option = document.createElement('option');
-    option.value = service.id;
-    option.textContent = service.name;
-    serviceSelect.append(option);
-  }
-
-  serviceSelect.value = [...serviceSelect.options].some(option=>option.value===selected)?selected:'';
+function exposeLink(selector,url) {
+  const link=$(selector);
+  link.hidden=!url;
+  if(url)link.href=url;
+  else link.removeAttribute('href');
 }
-
-async function readShop() {
-  if (demo) {
-    let localDraft = null;
-    try { localDraft = JSON.parse(localStorage.getItem('cortecerto.demo.v1') || 'null'); } catch { /* Ignora rascunho inválido. */ }
-    const profile = localDraft?.shop ? { ...sample, ...localDraft.shop } : sample;
-    profile.barbers = (profile.barbers || sample.barbers).map((barber, index) => typeof barber === 'string' ? ({ id: `barber-${index}`, name: barber }) : barber);
-    renderShop(profile);
-    bannerTitle.textContent = 'PRÉVIA DE DEMONSTRAÇÃO';
-    bannerMessage.textContent = 'Esta página mostra dados de exemplo; não está publicada.';
-    document.querySelector('#preview-edit-link').href = 'configurar-negocio.html?demo=1';
-    banner.hidden = false;
-    return;
-  }
-  if (!slug) {
-    showLoadError('Este link não identifica uma barbearia. Use o link compartilhado pela própria barbearia.');
-    return;
-  }
-  try {
-    const siteSnapshot = await getDoc(doc(db, 'publicSites', slug));
-    if (!siteSnapshot.exists()) {
-      showLoadError('Não encontramos esse site. Confira o link ou fale com a barbearia.');
-      return;
-    }
-    const profile = siteSnapshot.data();
-    shop = profile;
-    renderShop(profile);
-    if (preview && profile.status !== 'published') {
-      bannerTitle.textContent = 'ETAPA 4 DE 4 · PRÉVIA DO SEU SITE';
-      bannerMessage.textContent = 'Este rascunho só fica visível para a equipe da barbearia.';
-      document.querySelector('#preview-edit-link').href = `configurar-negocio.html?shopId=${encodeURIComponent(profile.shopId)}`;
-      publishButton.hidden = false;
-      banner.hidden = false;
-      document.querySelector('#pedido').hidden = true;
-      document.querySelectorAll('a[href="#pedido"]').forEach((link) => { link.hidden = true; });
-    }
-  } catch (error) {
-    showLoadError(error.code === 'permission-denied'
-      ? 'Este site está como rascunho ou as regras do Firestore ainda não foram publicadas.'
-      : 'Não foi possível carregar o site da barbearia. Tente novamente.');
-  }
+function error(message='') {
+  $('#booking-error').textContent=message;
+  $('#booking-error').hidden=!message;
 }
-
-async function publishShop() {
-  if (!shop?.shopId || !slug || !auth.currentUser) return;
-  publishButton.disabled = true;
-  publishButton.textContent = 'Publicando…';
-  try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'barbershops', shop.shopId), { status: 'published', updatedAt: serverTimestamp() });
-    batch.update(doc(db, 'publicSites', slug), { status: 'published', updatedAt: serverTimestamp() });
-    await batch.commit();
-    location.replace(`site.html?slug=${encodeURIComponent(slug)}`);
-  } catch {
-    publishButton.disabled = false;
-    publishButton.textContent = 'Publicar meu site →';
-    bannerMessage.textContent = 'Não foi possível publicar. Confirme seu acesso e as regras do Firestore.';
-  }
+function teamEnabled() {
+  return shop?.config?.recursos?.escolherBarbeiro===true;
 }
-
-
-
-const slotMessage = document.querySelector('#slot-message');
-const review = document.querySelector('#booking-review');
-const submit = document.querySelector('#booking-submit');
-const confirm = document.querySelector('#booking-confirm');
-const fields = [serviceSelect, barberSelect, dateInput, nameInput, phoneInput];
-const draftKey = 'cortecerto.pending.booking';
-const schedule = document.querySelector('#booking-schedule');
-const contact = document.querySelector('#booking-contact');
-const barberField = document.querySelector('#booking-barber-field');
-let slotQuery = 0;
-let pendingReview = null;
-let weekOffset = 0;
-let availableDays = {};
-let dayStates = {};
-const daysBox = document.querySelector('#booking-days');
-const previousDays = document.querySelector('#booking-dates-prev');
-const nextDays = document.querySelector('#booking-dates-next');
-const teamEnabled = () => shop?.config?.recursos?.escolherBarbeiro === true;
-const money = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-
-function selectedLabel(input) {
-  return input.selectedOptions[0]?.textContent || '';
+function catalog() {
+  return (shop?.services ?? []).filter(service=>service.active!==false);
 }
-
-function selectedTime() {
-  if (!dateInput.value) return 'A escolher';
-  const date = dateInput.value.split('-').reverse().join('/');
-  return timeInput.value ? `${date} às ${timeInput.value}` : date;
+function currentServices() {
+  return catalog().filter(service=>selected.has(service.id));
 }
-
-function updateBookingSteps() {
-  const serviceChosen = Boolean(serviceSelect.value);
-  barberField.hidden = !teamEnabled() || !serviceChosen || barberSelect.options.length <= 2;
-  schedule.hidden = !serviceChosen;
-  contact.hidden = !timeInput.value;
-  submit.hidden = contact.hidden || Boolean(pendingReview);
-  for (const id of ['#summary-barber','#review-barber']) document.querySelector(id).parentElement.hidden = !teamEnabled();
-  nameInput.required = !contact.hidden;
-  phoneInput.required = !contact.hidden;
-  document.querySelector('#summary-service').textContent = serviceChosen ? selectedLabel(serviceSelect) : 'A escolher';
-  document.querySelector('#summary-barber').textContent = selectedLabel(barberSelect) || 'Sem preferência';
-  document.querySelector('#summary-time').textContent = selectedTime();
-}
-
-function closeReview() {
-  pendingReview = null;
-  review.hidden = true;
-  updateBookingSteps();
-}
-
-async function loadTimes(previousTime, refresh = true) {
-  const queryId = ++slotQuery;
-  closeReview();
-  timeError.hidden = true;
-  timeInput.value = '';
-  timeOptions.replaceChildren();
-  updateBookingSteps();
-  if (!shop || !serviceSelect.value) {
-    daysBox.replaceChildren();
-    document.querySelector('#booking-service-meta').textContent = '';
-    slotMessage.textContent = 'Selecione um serviço.';
-    return;
-  }
-  slotMessage.textContent = 'Consultando horários…';
-  try {
-    const service = shop.services.find(({id})=>id===serviceSelect.value);
-    const dates = Array.from({length:7},(_,i)=>weekOffset+i).filter(i=>i<=90)
-      .map(i=>new Date(Date.parse(today+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));
-    if (refresh) daysBox.replaceChildren();
-    const criteria = { slug: shop.slug, serviceId: serviceSelect.value, ...(teamEnabled() ? {barberId:barberSelect.value} : {}), date: dates[0], dates };
-    const data = !refresh ? null : demo ? {duration:30,days:Object.fromEntries(dates.map(date=>[date,[{time:'09:00'},{time:'10:30'},{time:'14:00'}]]))} : await availability(criteria);
-    if (queryId !== slotQuery) return;
-    if(data) {
-      availableDays=data.days;
-      dayStates=data.dayStates ?? {};
-      document.querySelector('#booking-service-meta').textContent = [data.duration ? data.duration+' min' : '',money.format(service.price ?? 0)].filter(Boolean).join(' · ');
-    }
-    previousDays.disabled = weekOffset===0;
-    nextDays.disabled = weekOffset+7>90;
-    if (!dates.includes(dateInput.value) || !availableDays[dateInput.value]?.length) dateInput.value='';
-    const datesUi = new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'numeric',month:'numeric',timeZone:'UTC'});
-    daysBox.replaceChildren(...dates.map(date=>{
-      const button=document.createElement('button');
-      button.type='button';
-      button.textContent=datesUi.format(new Date(date+'T12:00:00Z'));
-      button.disabled=!availableDays[date]?.length;
-      button.setAttribute('aria-pressed',String(date===dateInput.value));
-      if(button.disabled) {
-        const reason=dayStates[date]==='closed'?'Fechado':'Sem horários';
-        const note=document.createElement('small');
-        note.textContent=reason;
-        button.append(note);
-        button.setAttribute('aria-label',button.textContent);
-      }
-      button.addEventListener('click',()=>{
-        dateInput.value=date;
-        void loadTimes(undefined,false);
-        daysBox.querySelector('[aria-pressed="true"]')?.focus();
-      });
-      return button;
-    }));
-    const slots = availableDays[dateInput.value] ?? [];
-    slotMessage.textContent = slots.length ? 'Escolha um horário.' : dates.some(date=>availableDays[date]?.length) ? 'Escolha um dia.' : 'Nenhum horário livre nestes dias.';
-    updateBookingSteps();
-    for (const { time } of slots) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'time-option';
-      button.textContent = time;
-      button.setAttribute('aria-pressed', 'false');
-      button.addEventListener('click', () => {
-        closeReview();
-        for (const option of timeOptions.children) {
-          option.classList.toggle('selected', option === button);
-          option.setAttribute('aria-pressed', String(option === button));
-        }
-        timeInput.value = time;
-        timeError.hidden = true;
-        updateBookingSteps();
-      });
-      timeOptions.append(button);
-      if (time === previousTime) button.click();
-    }
-  } catch (error) {
-    if (queryId !== slotQuery) return;
-    slotMessage.textContent = error.message || 'Não foi possível consultar a agenda.';
-    const retry = document.createElement('button');
-    retry.type = 'button';
-    retry.className = 'time-option';
-    retry.textContent = 'Tentar novamente';
-    retry.addEventListener('click', () => loadTimes());
-    timeOptions.append(retry);
-  }
-}
-
-const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-previousDays.addEventListener('click',()=>{weekOffset=Math.max(0,weekOffset-7);void loadTimes();});
-nextDays.addEventListener('click',()=>{weekOffset=Math.min(84,weekOffset+7);void loadTimes();});
-publishButton.addEventListener('click', publishShop);
-for (const field of fields.slice(0, 3)) field.addEventListener('change', () => loadTimes());
-for (const field of fields.slice(3)) field.addEventListener('input', closeReview);
-document.querySelector('#booking-edit').addEventListener('click', () => {
-  closeReview();
-  nameInput.focus();
-});
-
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  if (!shop || confirm.disabled) return;
-  if (!timeInput.value) {
-    timeError.hidden = false;
-    timeOptions.querySelector('.time-option')?.focus();
-    return;
-  }
-  const customerName = nameInput.value.trim();
-  const customerPhone = phoneInput.value.trim();
-  if (!customerName || !customerPhone) {
-    successBox.textContent = 'Preencha seu nome e telefone.';
-    successBox.hidden = false;
-    return;
-  }
-  successBox.hidden = true;
-  pendingReview = {
-    slug: shop.slug, serviceId: serviceSelect.value, ...(teamEnabled() ? {barberId:barberSelect.value} : {}),
-    date: dateInput.value, time: timeInput.value, customerName, customerPhone,
+function totals(services=currentServices()) {
+  return {
+    duration:services.every(s=>s.duration)?services.reduce((n,s)=>n+s.duration,0):null,
+    price:services.reduce((n,s)=>n+Math.round((Number(s.price)||0)*100),0)/100,
   };
-  if (!demo) {
-    let previous;
-    try { previous = JSON.parse(sessionStorage.getItem(draftKey)); } catch { /* Rascunho inválido. */ }
-    pendingReview.requestId = previous?.requestId && Object.keys(pendingReview).every((key) => pendingReview[key] === previous[key])
-      ? previous.requestId : crypto.randomUUID();
-  }
-  document.querySelector('#review-service').textContent = selectedLabel(serviceSelect);
-  document.querySelector('#review-barber').textContent = selectedLabel(barberSelect);
-  document.querySelector('#review-time').textContent = selectedTime();
-  document.querySelector('#review-contact').textContent = `${customerName} · ${customerPhone}`;
-  confirm.textContent = 'Confirmar pedido';
-  submit.hidden = true;
-  review.hidden = false;
-  document.querySelector('#booking-review-title').focus();
-});
-
-confirm.addEventListener('click', async () => {
-  if (!pendingReview || confirm.disabled) return;
-  const payload = pendingReview;
-  if (!demo) sessionStorage.setItem(draftKey, JSON.stringify(payload));
-  confirm.disabled = true;
-  const edit = document.querySelector('#booking-edit');
-  edit.disabled = true;
-  for (const field of fields) field.disabled = true;
-  for (const button of timeOptions.children) button.disabled = true;
-  try {
-    const result = demo ? {status:'pending'} : await requestBooking(payload);
-    if (!demo) sessionStorage.removeItem(draftKey);
-    form.reset();
-    barberSelect.value = 'any';
-    await loadTimes();
-    const service = shop.services.find(({id})=>id===payload.serviceId);
-    const summary = service.name+' · '+payload.date.split('-').reverse().join('/')+' às '+payload.time;
-    successBox.replaceChildren(summary+'. '+(demo ? 'Demonstração: pedido aguardando confirmação.' : result.status === 'pending' ? 'Pedido enviado. Aguardando confirmação. ' : result.status === 'approved' ? 'Horário confirmado. ' : 'Pedido já registrado. '));
-    const phone=String(shop.phone || shop.whatsappAgendamento || '').replace(/\D/g,'');
-    if (!demo && /^(?:55)?\d{10,11}$/.test(phone)) {
-      const link=document.createElement('a');
-      const message='Olá! Enviei um pedido pelo CorteCerto.\nCliente: '+payload.customerName
-        +'\nWhatsApp: '+payload.customerPhone+'\nServiço e horário: '+summary+'.';
-      link.href='https://wa.me/'+(phone.length<=11?'55':'')+phone+'?text='+encodeURIComponent(message);
-      link.textContent='Avisar a barbearia pelo WhatsApp';
-      successBox.append(link);
-    }
-  } catch {
-    await loadTimes(payload.time);
-    successBox.textContent = 'Não foi possível enviar a solicitação. Confira os horários atualizados e tente novamente.';
-  } finally {
-    confirm.disabled = false;
-    edit.disabled = false;
-    for (const field of fields) field.disabled = false;
-    for (const button of timeOptions.children) button.disabled = false;
-    successBox.hidden = false;
-    successBox.focus();
-  }
-});
-
-await new Promise((resolve) => {
-  const unsubscribe = onAuthStateChanged(auth, (user) => { unsubscribe(); resolve(user); });
-});
-await readShop();
-await loadTimes();
-if (shop && !demo && !preview) {
-  let revision=shop.updatedAt?.toMillis?.();
-  onSnapshot(doc(db,'publicSites',slug),(snapshot)=>{
-    const latest=snapshot.data();
-    if(!latest || latest.status!=='published')return;
-    const next=latest.updatedAt?.toMillis?.();
-    if(next===revision)return;
-    revision=next;
-    const selected=timeInput.value;
-    shop.services=latest.services;
-    shop.config=latest.config;
-    renderServices(shop);
-    if(!confirm.disabled) void loadTimes(selected);
-  },()=>{ /* O servidor confere a disponibilidade ao enviar. */ });
 }
-if (shop && !demo && params.get('continue') === 'booking' && auth.currentUser) {
-  let draft;
-  try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { sessionStorage.removeItem(draftKey); }
-  if (draft?.slug === slug) {
-    dateInput.value = draft.date;
-    serviceSelect.value = draft.serviceId;
-    barberSelect.value = draft.barberId || 'any';
-    weekOffset = Math.max(0, Math.floor((Date.parse(draft.date)-Date.parse(today))/604800000)*7);
-    nameInput.value = draft.customerName;
-    phoneInput.value = draft.customerPhone;
-    await loadTimes(draft.time);
-    document.querySelector('#pedido').scrollIntoView();
-    if (timeInput.value) form.requestSubmit();
+function summary(list,details) {
+  list.replaceChildren();
+  for(const [label,value] of details) {
+    const row=node('div','',list);
+    node('dt',label,row);
+    node('dd',value||'—',row);
   }
+}
+function reviewDetails(services, date, time, amounts, givenAddress=shop.address) {
+  return [
+    ['Serviços',services.map(s=>s.name).join(' + ')],
+    ['Duração',amounts.duration?amounts.duration+' min':'A confirmar'],
+    ['Valor total',formatPrice(amounts.price)],
+    ['Dia e horário',formatDate(date)+' às '+time],
+    ['Endereço',givenAddress||shop.city],
+  ];
+}
+function getDestination() {
+  return shop.whatsappAgendamento || shop.phone;
+}
+function renderCatalog() {
+  const quick=$('#service-list');
+  quick.replaceChildren();
+  const options=$('#booking-service-options');
+  for(const option of [...options.children].slice(1))option.remove();
+  for(const service of catalog()) {
+    const row=node('li','',quick);
+    const pick=button('',()=>start(service.id),row);
+    pick.className='shop-service-pick';
+    node('strong',service.name,pick);
+    node('span',[service.duration?service.duration+' min':'Duração a confirmar',formatPrice(service.price)].join(' · '),pick);
+    const label=node('label','',options);
+    label.className='shop-service-choice';
+    const input=node('input','',label);
+    input.type='checkbox';
+    input.checked=selected.has(service.id);
+    const description=node('span','',label);
+    node('strong',service.name,description);
+    node('small',[service.duration?service.duration+' min':'Duração a confirmar',formatPrice(service.price)].join(' · '),description);
+    input.addEventListener('change',()=>{
+      if(input.checked)selected.add(service.id);
+      else selected.delete(service.id);
+      chosenDay='';chosenTime='';requestId=null;quote=null;
+      updateTotals();
+    });
+  }
+  if(!catalog().length)node('li','Nenhum serviço disponível no momento.',quick);
+  $('#start-booking').disabled=!catalog().length;
+  updateTotals();
+}
+function updateTotals() {
+  const services=currentServices();
+  const {duration,price}=totals(services);
+  $('#booking-total').textContent=services.length
+    ? (duration?duration+' min':'Duração a confirmar')+' · '+formatPrice(price)
+    : 'Você pode escolher mais de um serviço.';
+  if(view===1)next.disabled=!services.length;
+}
+function renderShop() {
+  document.title=shop.name+' · CorteCerto';
+  if(['classico','clean','urbano'].includes(shop.theme))document.body.dataset.theme=shop.theme;
+  else delete document.body.dataset.theme;
+  if(/^#[a-f0-9]{6}$/i.test(shop.accent??''))document.body.style.setProperty('--shop-brand',shop.accent);
+  $('#public-title').textContent=shop.name;
+  $('#public-address').textContent=shop.address||shop.city||'';
+  exposeLink('#map-link',shop.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(shop.address):'');
+  exposeLink('#shop-whatsapp',!demo?messageUrl(getDestination()):'');
+  $('#hours-copy').textContent=shop.hours||'Horário não informado.';
+  const current=professional.value||'any';
+  professional.replaceChildren(new Option('Sem preferência','any'));
+  if(teamEnabled()) for(const item of shop.barbers??[]) {
+    if(item.id!=='any')professional.add(new Option(item.name,item.id));
+  }
+  professional.value=[...professional.options].some(option=>option.value===current)?current:'any';
+  $('#booking-barber-field').hidden=!teamEnabled()||professional.options.length<2;
+  renderCatalog();
+}
+function openView(step,focus=true) {
+  view=step;
+  if(step!==2)clearTimeout(slotTimer);
+  error();
+  $('#shop-front').hidden=step!==0;
+  $('#booking-view').hidden=step===0;
+  form.hidden=step===5;
+  $('#booking-success').hidden=step!==5;
+  if(step===0)return;
+  if(step===5){$('#success-title').focus();return;}
+  $('#booking-step').textContent='Passo '+step+' de 4';
+  $('#booking-progress').value=step;
+  $('#booking-title').textContent=steps[step-1];
+  regions.forEach((selector,index)=>{$(selector).hidden=index!==step-1;});
+  next.textContent=step===4?'Confirmar pedido':'Continuar';
+  next.disabled=step===1?!selected.size:step===2?!chosenTime:false;
+  if(step===4)summary($('#review-summary'),reviewDetails(currentServices(),chosenDay,chosenTime,quote??totals()));
+  if(focus)$('#booking-title').focus();
+}
+function start(id) {
+  if(id){selected.clear();selected.add(id);}
+  chosenDay='';chosenTime='';week=0;quote=null;requestId=null;
+  renderCatalog();
+  openView(1);
+}
+function dayStrip(dates) {
+  const strip=$('#booking-days');
+  strip.replaceChildren();
+  for(const date of dates) {
+    const item=button(formatDay(date),()=>{
+      chosenDay=date;chosenTime='';requestId=null;
+      dayStrip(dates);renderTimes();
+      strip.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    },strip);
+    item.setAttribute('aria-pressed',String(chosenDay===date));
+    item.disabled=!slots[date]?.length;
+    if(item.disabled)node('small',dayStates[date]==='closed'?'Fechado':'Sem vagas',item);
+  }
+}
+function renderTimes() {
+  const list=$('#time-options');
+  list.replaceChildren();
+  for(const {time} of slots[chosenDay]??[]) {
+    const pick=button(time,()=>{
+      chosenTime=time;requestId=null;
+      for(const item of list.children)item.setAttribute('aria-pressed',String(item===pick));
+      next.disabled=false;
+    },list);
+    pick.setAttribute('aria-pressed',String(chosenTime===time));
+  }
+  next.disabled=!chosenTime;
+}
+async function loadSlots() {
+  if(view!==2 || !selected.size)return;
+  clearTimeout(slotTimer);
+  const generation=++availabilityVersion;
+  const dates=Array.from({length:7},(_,i)=>week+i).filter(i=>i<=90).map(i=>shiftDay(today,i));
+  const status=$('#slot-message');
+  status.textContent='Buscando horários…';
+  next.disabled=true;
+  $('#booking-days').replaceChildren();
+  $('#time-options').replaceChildren();
+  $('#booking-dates-prev').disabled=week===0;
+  $('#booking-dates-next').disabled=week>=84;
+  try {
+    const response=demo ? {days:Object.fromEntries(dates.map(date=>[date,[{time:'09:00'},{time:'10:30'},{time:'14:00'}]])),dayStates:{},...totals()}
+      : await availability({slug:shop.slug,serviceIds:[...selected],date:dates[0],dates,...(teamEnabled()?{barberId:professional.value}:{})});
+    if(view!==2||generation!==availabilityVersion)return;
+    slots=response.days;
+    dayStates=response.dayStates;
+    quote={duration:response.duration,price:response.price};
+    if(response.refreshAt)slotTimer=setTimeout(()=>void loadSlots(),Math.max(500,response.refreshAt-Date.now()+150));
+    if(!slots[chosenDay]?.length)chosenDay='';
+    if(!slots[chosenDay]?.some(slot=>slot.time===chosenTime))chosenTime='';
+    dayStrip(dates);renderTimes();
+    status.textContent=dates.some(date=>slots[date]?.length)?'Escolha um dia e horário.':'Sem horários livres nestes dias.';
+  } catch(e) {
+    if(view!==2||generation!==availabilityVersion)return;
+    chosenTime='';
+    status.textContent=e.message||'Não foi possível buscar horários.';
+    button('Tentar novamente',()=>void loadSlots(),$('#time-options'));
+  }
+}
+function readContact() {
+  try {
+    const data=JSON.parse(localStorage.getItem(contactKey));
+    $('#customer-name').value=typeof data?.name==='string'?data.name:'';
+    $('#customer-phone').value=typeof data?.phone==='string'?data.phone:'';
+  } catch { /* Segue com os campos em branco. */ }
+}
+async function refreshProfile() {
+  const current=shop;
+  if(demo || preview || !current)return;
+  try{
+    const page=await getBookingProfile({slug:current.slug});
+    if(shop!==current)return;
+    shop.services=page.services;
+    if(page.hours)shop.hours=page.hours;
+    $('#hours-copy').textContent=shop.hours||'Horário não informado.';
+    $('#shop-open-status').textContent=page.open?'Aberto agora':page.next?'Abre às '+page.next:'Fechado agora';
+    for(const id of selected)if(!catalog().some(s=>s.id===id))selected.delete(id);
+    if(!sending)renderCatalog();
+  }catch{
+    if(shop===current)$('#shop-open-status').textContent='';
+  }
+}
+async function send() {
+  sending=true;
+  next.disabled=true;
+  back.disabled=true;
+  next.textContent='Enviando…';
+  const customerName=$('#customer-name').value.trim();
+  const customerPhone=whatsappNumber($('#customer-phone').value);
+  const services=currentServices();
+  const date=chosenDay,time=chosenTime;
+  const amounts=quote??totals(services);
+  const address=shop.address;
+  requestId??=crypto.randomUUID();
+  try {
+    const result=demo?{status:'pending'}:await requestBooking({slug:shop.slug,serviceIds:[...selected],date,time,
+      customerName,customerPhone,requestId,quote:amounts,...(teamEnabled()?{barberId:professional.value}:{})});
+    if(!demo)try{localStorage.setItem(contactKey,JSON.stringify({name:customerName,phone:customerPhone}));}catch{}
+    $('#booking-step').textContent='';
+    $('#booking-title').textContent='Seu pedido';
+    $('#success-status').textContent=demo?'Demonstração: nenhum pedido foi gravado.':result.status==='approved'?'Horário confirmado.':
+      result.status==='pending'?'Aguardando confirmação da barbearia.':'Pedido já registrado. Fale com a barbearia.';
+    summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
+    const message=bookingMessage({shop:shop.name,customerName,customerPhone,services:services.map(s=>s.name).join(' + '),date,time});
+    exposeLink('#booking-whatsapp',demo?'':messageUrl(getDestination(),message));
+    openView(5);
+  } catch(e) {
+    if(e.code==='failed-precondition'){
+      chosenTime='';
+      requestId=null;
+      openView(2);
+      await loadSlots();
+    }
+    error(e.message||'Não foi possível enviar. Tente novamente.');
+  } finally {
+    sending=false;
+    back.disabled=false;
+    next.disabled=view===2?!chosenTime:false;
+    next.textContent=view===4?'Confirmar pedido':'Continuar';
+  }
+}
+form.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(sending)return;
+  if(view===1&&selected.size){openView(2);void loadSlots();}
+  else if(view===2&&chosenTime)openView(3);
+  else if(view===3){
+    if(!$('#customer-name').value.trim()||!whatsappNumber($('#customer-phone').value)){
+      error('Informe seu nome e um WhatsApp válido com DDD.');return;
+    }
+    openView(4);
+  }else if(view===4)void send();
+});
+back.addEventListener('click',()=>{
+  openView(view-1);
+  if(view===2)void loadSlots();
+});
+$('#start-booking').addEventListener('click',()=>start());
+$('#return-front').addEventListener('click',()=>{selected.clear();renderCatalog();openView(0);$('#start-booking').focus();});
+$('#booking-dates-prev').addEventListener('click',()=>{week=Math.max(0,week-7);void loadSlots();});
+$('#booking-dates-next').addEventListener('click',()=>{week=Math.min(84,week+7);void loadSlots();});
+professional.addEventListener('change',()=>{chosenTime='';requestId=null;void loadSlots();});
+for(const selector of ['#customer-name','#customer-phone'])$(selector).addEventListener('input',()=>{requestId=null;});
+$('#publish-site').addEventListener('click',async()=>{
+  if(!shop?.shopId||!auth.currentUser)return;
+  const publish=$('#publish-site');
+  publish.disabled=true;
+  try{
+    const batch=writeBatch(db);
+    batch.update(doc(db,'barbershops',shop.shopId),{status:'published',updatedAt:serverTimestamp()});
+    batch.update(doc(db,'publicSites',shop.slug),{status:'published',updatedAt:serverTimestamp()});
+    await batch.commit();location.replace('site.html?slug='+encodeURIComponent(shop.slug));
+  }catch{
+    $('#banner-message').textContent='Não foi possível publicar. Tente novamente.';
+    publish.disabled=false;
+  }
+});
+readContact();
+try {
+  if(demo){
+    shop={...demoProfile};
+    if(params.has('b'))try {
+      const draft=JSON.parse(localStorage.getItem('cortecerto.demo.v1'))?.shop;
+      if(draft?.name)shop={...shop,...draft,slug:demoProfile.slug,
+        services:(draft.services??shop.services).map((service,i)=>({...service,id:service.id||'demo-'+i,duration:service.duration||30}))};
+    }catch{}
+    $('#demo-banner').hidden=false;
+    $('#banner-title').textContent='Demonstração';
+    $('#banner-message').textContent='Use dados fictícios. Nenhum pedido será salvo.';
+  } else {
+    if(!/^[a-zA-Z0-9_-]{1,100}$/.test(slug??''))throw new Error('Link de barbearia inválido.');
+    if(preview)await new Promise(resolve=>{const stop=onAuthStateChanged(auth,user=>{stop();resolve(user);});});
+    const ref=doc(db,'publicSites',slug);
+    const snapshot=await getDoc(ref);
+    if(!snapshot.exists())throw new Error('Barbearia não encontrada.');
+    shop={...snapshot.data(),slug};
+    if(shop.status!=='published'&&!preview)throw new Error('Esta barbearia ainda não publicou o site.');
+    if(preview&&shop.status!=='published'){
+      $('#demo-banner').hidden=false;
+      $('#banner-title').textContent='Prévia da barbearia';
+      $('#banner-message').textContent='Seu site ainda não está publicado.';
+      $('#publish-site').hidden=false;
+      exposeLink('#preview-edit-link','configurar-negocio.html?shopId='+encodeURIComponent(shop.shopId));
+      $('#start-booking').hidden=true;
+    }else{
+      onSnapshot(ref,async(latest)=>{
+        if(firstSnapshot){
+          firstSnapshot=false;
+          if(latest.data()?.updatedAt?.toMillis?.()===shop.updatedAt?.toMillis?.())return;
+        }
+        if(!latest.exists()||latest.data().status!=='published'){
+          $('#shop-main').hidden=true;$('#shop-footer').hidden=true;
+          $('#site-load-error').hidden=false;$('#site-load-error').textContent='Esta barbearia está indisponível.';
+          return;
+        }
+        shop={...latest.data(),slug};
+        if(!sending)renderShop();
+        void refreshProfile();
+        if(view===2)void loadSlots();
+      },()=>{});
+    }
+  }
+  renderShop();
+  $('#site-load-error').hidden=true;
+  $('#shop-main').hidden=false;
+  $('#shop-footer').hidden=false;
+  void refreshProfile();
+  if(!demo&&!preview)document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){
+      today=manausToday();
+      void refreshProfile();
+      if(view===2)void loadSlots();
+    }
+  });
+} catch(e) {
+  $('#site-load-error').textContent=e.code==='permission-denied'?'Esta barbearia está indisponível.':e.message;
 }

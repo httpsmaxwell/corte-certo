@@ -2,7 +2,7 @@ import { auth } from './firebase.js';
 
 const call = (operation) => async (data) => {
   const headers = { 'Content-Type': 'application/json' };
-  if (operation !== 'bookingAvailability') {
+  if (operation !== 'bookingAvailability' && operation !== 'bookingProfile') {
     const token = await auth.currentUser?.getIdToken();
     if (token) headers.Authorization = 'Bearer ' + token;
   }
@@ -19,6 +19,7 @@ const call = (operation) => async (data) => {
 };
 
 export const availability = call('bookingAvailability');
+export const getBookingProfile = call('bookingProfile');
 export const requestBooking = call('bookingRequest');
 export const getAgenda = call('bookingGetAgenda');
 export const saveAgenda = call('bookingSaveAgenda');

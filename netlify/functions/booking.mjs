@@ -1,9 +1,9 @@
 import {
-  BookingError, bookingAvailability, bookingRequest, bookingGetAgenda, bookingSaveAgenda, bookingDecide, verifyBookingToken,
+  BookingError, bookingProfile, bookingAvailability, bookingRequest, bookingGetAgenda, bookingSaveAgenda, bookingDecide, verifyBookingToken,
 } from '../../functions/index.mjs';
 
 const operations = new Map(Object.entries({
-  bookingAvailability, bookingRequest, bookingGetAgenda, bookingSaveAgenda, bookingDecide,
+  bookingProfile, bookingAvailability, bookingRequest, bookingGetAgenda, bookingSaveAgenda, bookingDecide,
 }));
 
 export const config = {
@@ -29,7 +29,7 @@ export default async function booking(request) {
     const handler = operations.get(input?.operation);
     if (!handler) throw new BookingError('not-found','Operação indisponível.');
     let auth;
-    if (handler !== bookingAvailability) {
+    if (handler !== bookingAvailability && handler !== bookingProfile) {
       const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
       if (!token && handler !== bookingRequest) throw new BookingError('unauthenticated','Entre na sua conta.');
       try { if (token) auth = await verifyBookingToken(token); }

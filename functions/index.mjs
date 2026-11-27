@@ -37,6 +37,7 @@ const shopRef = (value) => db.collection('barbershops').doc(id(value));
 const agendaRef = (shop) => shop.collection('bookingSettings').doc('agenda');
 const singleRef = (shop) => shop.collection('bookingSettings').doc('agenda-unica');
 const teamEnabled = (site) => site.config?.recursos?.escolherBarbeiro === true;
+const holdMs = 15 * 60_000;
 
 async function settings(tx, shop, site) {
   const team = teamEnabled(site);
@@ -70,18 +71,34 @@ async function publicShop(tx, slug) {
 
 async function schedule(tx, shop, date, agenda) {
   const lock = shop.collection('bookingDays').doc(date);
-  const bookings = (await tx.get(lock)).data()?.bookings ?? [];
+  const bookings = ((await tx.get(lock)).data()?.bookings ?? [])
+    .filter((entry)=>!entry.holdUntil || entry.holdUntil>Date.now());
   return { agenda, lock, bookings };
+}
+
+function serviceBundle(agenda,site,ids) {
+  const services=ids.map(id=>{
+    const duration=agenda?.services.find(service=>service.id===id)?.duration;
+    const catalog=site.services?.find(service=>service.id===id&&service.active!==false);
+    return duration&&catalog?{id,name:catalog.name,duration,price:Number(catalog.price)||0}:null;
+  });
+  if(services.some(service=>!service))return null;
+  return {services,duration:services.reduce((sum,s)=>sum+s.duration,0),price:services.reduce((sum,s)=>sum+Math.round(s.price*100),0)/100};
 }
 
 function slotsFor(state, input, site) {
   if (!state.agenda) return [];
-  if (!site.services?.some(({id,active}) => id === input.serviceId && active !== false)) return [];
+  const ids=input.serviceIds ?? [input.serviceId];
+  const bundle=serviceBundle(state.agenda,site,ids);
+  if (!bundle) return [];
   const enabled = teamEnabled(site);
   const team = new Set((site.barbers ?? []).map(({id}) => id).filter((id) => id !== 'any'));
   try {
     const bookings = state.bookings.map((entry) => enabled ? entry : { ...entry, barberId:'solo' });
-    const slots = listSlots(state.agenda, { ...input, barberId: enabled ? input.barberId : 'solo', bookings: enabled ? bookings : [] });
+    const agenda={...state.agenda,services:[{id:'bundle',duration:bundle.duration}],
+      barbers:state.agenda.barbers.filter(barber=>ids.every(id=>barber.serviceIds.includes(id)))
+        .map(barber=>({...barber,serviceIds:['bundle']}))};
+    const slots = listSlots(agenda, { ...input, serviceId:'bundle',barberId: enabled ? input.barberId : 'solo', bookings: enabled ? bookings : [] });
     if (!enabled) return slots.filter(({start,end})=>hasCapacity(start,end,bookings,state.agenda.capacity));
     const singleBookings = bookings.filter(({barberId}) => barberId === 'solo' && team.size);
     return slots.filter((slot) => (team.size ? team.has(slot.barberId) : slot.barberId === 'solo')
@@ -92,8 +109,28 @@ function slotsFor(state, input, site) {
 }
 
 function selection(data) {
-  return { date: day(data.date), serviceId: id(data.serviceId), barberId: id(data.barberId ?? 'any') };
+  const ids=data.serviceIds ?? [data.serviceId];
+  if(!Array.isArray(ids)||ids.length<1||ids.length>8)fail('invalid-argument','Escolha de um a oito serviços.');
+  const serviceIds=ids.map(id);
+  if(new Set(serviceIds).size!==serviceIds.length)fail('invalid-argument','Escolha cada serviço uma vez.');
+  return { date: day(data.date), serviceIds, barberId: id(data.barberId ?? 'any') };
 }
+
+export const bookingProfile = endpoint(({data}) => db.runTransaction(async(tx)=>{
+  const {shop,site}=await publicShop(tx,data?.slug);
+  const agenda=await settings(tx,shop,site);
+  const today=todayInManaus();
+  const weekday=new Date(today+'T12:00:00Z').getUTCDay();
+  const periods=agenda?.barbers.flatMap(entry=>entry.exceptions[today]??entry.weekly[weekday]??[])??[];
+  const time=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Manaus',hour:'2-digit',minute:'2-digit'}).format(new Date());
+  const next=periods.map(([from])=>from).filter(from=>from>time).sort()[0];
+  const services=(site.services??[]).filter(item=>item.active!==false).map(item=>({...item,duration:agenda?.services.find(s=>s.id===item.id)?.duration??item.duration??null}));
+  const single=teamEnabled(site)?null:agenda?.barbers[0];
+  const labels=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const hours=single?[1,2,3,4,5,6,0].filter(i=>single.weekly[i]?.length)
+    .map(i=>labels[i]+' · '+single.weekly[i].map(([from,to])=>from+'–'+to).join(' e ')).join('\n'):null;
+  return {services,open:periods.some(([from,to])=>time>=from&&time<to),next:next??null,hours};
+},{readOnly:true}));
 
 export const bookingAvailability = endpoint(({data}) => db.runTransaction(async (tx) => {
   const input = selection(data ?? {});
@@ -103,16 +140,18 @@ export const bookingAvailability = endpoint(({data}) => db.runTransaction(async 
   if (!Array.isArray(dates) || dates.length < 1 || dates.length > 7) fail('invalid-argument','Escolha até sete dias.');
   const results = {};
   const dayStates = {};
+  let refreshAt=null;
   for (const date of new Set(dates.map(day))) {
     const state = await schedule(tx, shop, date, agenda);
+    for(const entry of state.bookings)if(entry.holdUntil&&(!refreshAt||entry.holdUntil<refreshAt))refreshAt=entry.holdUntil;
     const times = [...new Set(slotsFor(state, { ...input,date }, site).map(({time}) => time))].sort();
     results[date] = times.map((time) => ({time}));
     const weekday=new Date(date+'T12:00:00Z').getUTCDay();
     const open=agenda?.barbers.some((entry)=>(entry.exceptions[date] ?? entry.weekly[weekday] ?? []).length);
     dayStates[date]=times.length?'free':open?'unavailable':'closed';
   }
-  const service = agenda?.services.find(({id}) => id === input.serviceId);
-  return { slots:results[input.date] ?? [], days:results, dayStates, duration:service?.duration ?? null };
+  const bundle = serviceBundle(agenda,site,input.serviceIds);
+  return { slots:results[input.date] ?? [], days:results, dayStates, duration:bundle?.duration ?? null, price:bundle?.price ?? null, refreshAt };
 }, { readOnly: true }));
 
 export const bookingGetAgenda = endpoint(({data, auth}) => db.runTransaction(async (tx) => {
@@ -204,20 +243,27 @@ export const bookingRequest = endpoint(({data, auth}) => {
     const key = createHash('sha256').update(JSON.stringify([auth?.uid ?? null, requestId])).digest('hex');
     const ref = shop.collection('appointments').doc(key);
     const previous = await tx.get(ref);
-    if (previous.exists) return { appointmentId: ref.id, status: previous.data().status };
+    if (previous.exists) return { appointmentId: ref.id, status: previous.data().status, holdUntil:previous.data().holdUntil ?? null };
     const state = await schedule(tx, shop, input.date, await settings(tx,shop,site));
     const slot = slotsFor(state, input, site).find((candidate) => candidate.time === time);
     if (!slot) fail('failed-precondition', 'Horário indisponível. Escolha outro.');
-    const service = state.agenda.services.find(({id}) => id === input.serviceId);
+    const bundle = serviceBundle(state.agenda,site,input.serviceIds);
+    if(data.quote && (data.quote.duration!==bundle.duration||data.quote.price!==bundle.price))fail('failed-precondition','Preço ou duração mudou. Escolha o horário novamente.');
+    const holdUntil = data.serviceIds ? Math.min(slot.start,Date.now()+holdMs) : null;
     const barber = state.agenda.barbers.find(({id}) => id === input.barberId);
     tx.create(ref, {
       shopId: shop.id, slug: site.slug, ...(auth ? {clientUid:auth.uid} : {}), customerName, customerPhone,
-      serviceSnapshot: { ...service, price:site.services.find(({id})=>id===service.id)?.price ?? 0 },
+      serviceSnapshot: { id:input.serviceIds[0],name:bundle.services.map(s=>s.name).join(' + '),duration:bundle.duration,price:bundle.price },
+      ...(data.serviceIds ? {servicesSnapshot:bundle.services,holdUntil} : {}),
       ...(teamEnabled(site) ? {barberSnapshot:barber ? {id:barber.id,name:barber.name} : {id:'any',name:'Sem preferência'}} : {}),
       requestedDate: input.date, requestedTime: time, requestedAt: Timestamp.fromMillis(slot.start),
       status: 'pending', bookingVersion: 1, createdAt: FieldValue.serverTimestamp(),
     });
-    return { appointmentId: ref.id, status: 'pending' };
+    if(holdUntil) {
+      tx.set(state.lock,{bookings:[...state.bookings,{...slot,appointmentId:ref.id,holdUntil}]});
+      tx.update(db.collection('publicSites').doc(site.slug),{updatedAt:FieldValue.serverTimestamp()});
+    }
+    return { appointmentId: ref.id, status: 'pending', holdUntil };
   });
 });
 
@@ -232,10 +278,12 @@ export const bookingDecide = endpoint(({data, auth}) => db.runTransaction(async 
   if (request.status === decision) return { status: decision };
   const patch = { status: decision, updatedAt: FieldValue.serverTimestamp() };
   const publicRef=db.collection('publicSites').doc(record.slug);
-  if (decision === 'cancelled' && request.status === 'approved') {
+  const serviceIds=request.servicesSnapshot?.map(({id})=>id) ?? [request.serviceSnapshot?.id];
+  if ((decision === 'cancelled' && request.status === 'approved') || (decision==='declined'&&request.status==='pending'&&request.holdUntil)) {
     const state = await schedule(tx, shop, day(request.requestedDate));
     const site=(await tx.get(publicRef)).data();
     tx.set(state.lock, { bookings: state.bookings.filter(({appointmentId}) => appointmentId !== ref.id) });
+    if(request.holdUntil) patch.holdUntil=FieldValue.delete();
     if(site?.shopId===shop.id) tx.update(publicRef,{updatedAt:FieldValue.serverTimestamp()});
   } else if (decision === 'suggest' || decision === 'reschedule') {
     const reschedule = decision === 'reschedule';
@@ -248,13 +296,15 @@ export const bookingDecide = endpoint(({data, auth}) => db.runTransaction(async 
     const sameDay = date === request.requestedDate;
     const old = reschedule && !sameDay ? await schedule(tx,shop,day(request.requestedDate)) : null;
     state.bookings = state.bookings.filter(({appointmentId})=>appointmentId!==ref.id);
-    const slot = slotsFor(state,{date,serviceId:request.serviceSnapshot.id,barberId:request.barberSnapshot?.id},site).find((entry)=>entry.time===time);
+    const slot = slotsFor(state,{date,serviceIds,barberId:request.barberSnapshot?.id},site).find((entry)=>entry.time===time);
     if (!slot) fail('failed-precondition','O horário escolhido está indisponível.');
     patch.status = request.status;
     if (reschedule) {
       Object.assign(patch,{requestedDate:date,requestedTime:time,requestedAt:Timestamp.fromMillis(slot.start),suggestedSlot:FieldValue.delete()});
-      const currentService=agenda.services.find(({id})=>id===request.serviceSnapshot.id);
-      patch.serviceSnapshot={...request.serviceSnapshot,duration:currentService.duration};
+      const currentBundle=serviceBundle(agenda,site,serviceIds);
+      patch.serviceSnapshot={...request.serviceSnapshot,duration:currentBundle.duration};
+      if(request.servicesSnapshot)patch.servicesSnapshot=request.servicesSnapshot.map((service,i)=>({...service,duration:currentBundle.services[i].duration}));
+      if(teamEnabled(site))patch.barberSnapshot={id:slot.barberId,name:agenda.barbers.find(item=>item.id===slot.barberId)?.name ?? 'Profissional'};
       tx.set(state.lock,{bookings:[...state.bookings,{...slot,appointmentId:ref.id}]});
       if(old) tx.set(old.lock,{bookings:old.bookings.filter(({appointmentId})=>appointmentId!==ref.id)});
       tx.update(publicRef,{updatedAt:FieldValue.serverTimestamp()});
@@ -272,19 +322,23 @@ export const bookingDecide = endpoint(({data, auth}) => db.runTransaction(async 
     if (!chosen) fail('failed-precondition','Este pedido ainda não tem horário sugerido.');
     const date = day(chosen.date);
     const state = await schedule(tx, shop, date, await settings(tx,shop,site));
+    state.bookings=state.bookings.filter(({appointmentId})=>appointmentId!==ref.id);
+    const old=request.holdUntil&&date!==request.requestedDate?await schedule(tx,shop,day(request.requestedDate)):null;
     const slot = slotsFor(state, {
-      date, serviceId: request.serviceSnapshot.id, barberId: request.barberSnapshot?.id,
+      date, serviceIds, barberId: request.barberSnapshot?.id,
     }, site).find(({time}) => time === chosen.time);
     if (!slot) fail('failed-precondition', 'O horário passou ou ficou indisponível. Recuse o pedido e oriente o cliente a escolher outro.');
-    const service = state.agenda.services.find(({id}) => id === request.serviceSnapshot.id);
-    if (service.duration !== request.serviceSnapshot.duration) {
+    const bundle=serviceBundle(state.agenda,site,serviceIds);
+    if (bundle.duration !== request.serviceSnapshot.duration) {
       fail('failed-precondition', 'A duração do serviço mudou. Solicite um novo pedido.');
     }
     const barber = state.agenda.barbers.find(({id}) => id === slot.barberId);
     if (teamEnabled(site)) patch.barberSnapshot = { id: barber.id, name: barber.name };
     if(data.useSuggestion === true) Object.assign(patch,{requestedDate:date,requestedTime:slot.time,requestedAt:Timestamp.fromMillis(slot.start)});
     if(request.suggestedSlot) patch.suggestedSlot=FieldValue.delete();
+    if(request.holdUntil)patch.holdUntil=FieldValue.delete();
     tx.set(state.lock, { bookings: [...state.bookings, { ...slot, appointmentId: ref.id }] });
+    if(old)tx.set(old.lock,{bookings:old.bookings.filter(({appointmentId})=>appointmentId!==ref.id)});
     tx.update(publicRef,{updatedAt:FieldValue.serverTimestamp()});
   }
   tx.update(ref, patch);
