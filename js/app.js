@@ -26,8 +26,12 @@ demoForm.addEventListener('submit', (event) => {
   submit.disabled = true;
   demoService.disabled = true;
   demoTime.disabled = true;
-  showStatus('pending', 'Aguardando aprovação');
-  approve.focus();
+  showStatus('pending', 'Aguardando resposta');
+  approve.focus({ preventScroll: true });
+  demoRequest.closest('article').scrollIntoView({
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    block: 'nearest',
+  });
 });
 
 approve.addEventListener('click', () => {
