@@ -392,3 +392,25 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:reduce){.button:hover,.portal-card:hover,.benefit:hover,.service-item:hover{transform:none}}
 @media(prefers-contrast:more){:root{--muted:#d2d1c6;--line:#4a4b43}}
 @media print{.topbar,.demo-banner,.public-header{display:none!important}body{background:#fff;color:#000}}
+
+/* Mantém ocultos também os componentes que definem display: grid ou flex. */
+[hidden] { display: none !important; }
+
+.workspace-header nav a,
+.setup-exit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.workspace-header nav a { white-space: nowrap; }
+.button:disabled { cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .workspace-header nav {
+    flex-wrap: wrap;
+    column-gap: 16px;
+    row-gap: 0;
+    overflow: visible;
+  }
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { todayInManaus } from './agenda.mjs';
 
@@ -59,14 +60,17 @@ async function seed(suffix, user) {
 const [a,b] = await Promise.all([seed('shop-a',ownerA),seed('shop-b',ownerB)]);
 const criteria = {date,serviceId:'cut',barberId:'any'};
 const available = async (shop) => (await call('Availability',{slug:shop.slug,...criteria})).result?.slots;
-const request = async (shop,user) => {
-  const response = await call('Request',{slug:shop.slug,...criteria,time:'09:00',customerName:'Cliente fictício',customerPhone:'92000000000'},user);
+const request = async (shop,user,requestId = randomUUID()) => {
+  const response = await call('Request',{slug:shop.slug,...criteria,time:'09:00',customerName:'Cliente fictício',customerPhone:'92000000000',requestId},user);
   assert.equal(response.result?.status,'pending',JSON.stringify(response.error));
   return response.result.appointmentId;
 };
 const decide = (shop,appointmentId,user,decision='approved') => call('Decide',{shopId:shop.shopId,appointmentId,decision},user);
 assert.ok((await available(a)).some(({time}) => time === '09:00'));
-const [first,second,other] = await Promise.all([request(a,clientA),request(a,clientB),request(b,clientB)]);
+const retryId = randomUUID();
+const [first,retry,second,other] = await Promise.all([request(a,clientA,retryId),request(a,clientA,retryId),request(a,clientB),request(b,clientB)]);
+assert.equal(retry,first);
+assert.equal((await db.collection('barbershops').doc(a.shopId).collection('appointments').get()).size,2);
 assert.equal((await decide(a,first,ownerB)).error?.status,'PERMISSION_DENIED');
 const outcomes = await Promise.all([decide(a,first,ownerA),decide(a,second,ownerA)]);
 assert.equal(outcomes.filter(({result}) => result?.status === 'approved').length,1);
@@ -86,4 +90,22 @@ assert.equal((await fetch(url,{headers:headers(loserClient)})).status,403);
 assert.equal((await decide(a,loser,ownerA,'declined')).result?.status,'declined');
 assert.equal((await decide(a,winner,ownerA,'cancelled')).result?.status,'cancelled');
 assert.ok((await available(a)).some(({time}) => time === '09:00'));
+const oldPending = await request(a,clientA);
+const appointments = db.collection('barbershops').doc(a.shopId).collection('appointments');
+const historyBatch = db.batch();
+for (let index = 0; index < 105; index += 1) {
+  historyBatch.set(appointments.doc('history-' + index), {
+    status:'declined', createdAt:new Date(Date.now() + 1000 + index),
+  });
+}
+await historyBatch.commit();
+const queue = await appointments.where('status','==','pending').get();
+assert.ok(queue.docs.some((doc) => doc.id === oldPending));
+const history = appointments.where('status','in',['approved','declined','cancelled','contacted']).orderBy('createdAt','desc');
+const firstPage = await history.limit(20).get();
+const secondPage = await history.startAfter(firstPage.docs.at(-1)).limit(20).get();
+assert.equal(firstPage.size,20);
+assert.equal(secondPage.size,20);
+assert.ok(secondPage.docs.every((doc) => !firstPage.docs.some((firstDoc) => firstDoc.id === doc.id)));
+console.log('Pedido antigo permaneceu na fila e as duas páginas do histórico não repetiram registros.');
 console.log('Duas barbearias, aprovação concorrente, isolamento, recusa e liberação por cancelamento passaram.');

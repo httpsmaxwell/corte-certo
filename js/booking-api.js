@@ -11,7 +11,7 @@ const call = (operation) => async (data) => {
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(payload.error?.message || 'Agenda indisponível. Tente novamente.');
+    const error = new Error(response.status === 429 ? 'Muitas consultas. Aguarde um minuto e tente novamente.' : payload.error?.message || 'Agenda indisponível. Tente novamente.');
     error.code = payload.error?.status?.toLowerCase().replaceAll('_', '-');
     throw error;
   }

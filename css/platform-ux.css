@@ -1,0 +1,28 @@
+#platform-content { display: grid; gap: 20px; }
+#platform-content[hidden] { display: none; }
+#platform-content h2 { margin: 0 0 16px; }
+.platform-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); gap: 12px; margin-bottom: 16px; }
+.platform-filters label { display: grid; gap: 5px; font-size: 14px; }
+.platform-filters input, .platform-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #68675c; border-radius: 8px; background: var(--bg); color: var(--text); }
+.platform-list { display: grid; }
+.platform-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.platform-item p { margin: 4px 0; color: var(--muted); font-size: 14px; }
+.platform-item time { display: block; font-size: 14px; color: var(--muted); }
+.platform-item details, .platform-item .text-link { grid-column: 1 / -1; }
+.platform-item summary { width: fit-content; display: list-item; min-height: 44px; padding-block: 10px; cursor: pointer; }
+.platform-item .status-pill { font-size: 13px; }
+.platform-state-positive { color: #c1f7ad; background: #244221; }
+.platform-state-pending { color: #ffe2a4; background: #513b1d; }
+.platform-state-negative { color: #ffd3cd; background: #522e2b; }
+.platform-state-neutral { color: #e9e6dd; background: #373730; }
+.platform-pager { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 12px; }
+.platform-pager .button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 540px) {
+  .platform-filters, .platform-item { grid-template-columns: minmax(0, 1fr); }
+  .platform-item .status-pill { justify-self: start; }
+}
+@media (max-width: 680px) {
+  .topbar nav > a.landing-access { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
+  .setup-page .setup-actions { position: sticky; bottom: 0; z-index: 1; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); background: var(--surface); }
+  .setup-page .stepper { flex-wrap: wrap; }
+}

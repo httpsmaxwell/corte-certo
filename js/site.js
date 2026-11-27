@@ -67,7 +67,10 @@ function renderShop(profile) {
   document.querySelector('#about-copy').textContent = profile.description || 'Atendimento próximo e cuidado em cada detalhe.';
   document.querySelector('#public-address').textContent = profile.address || [profile.neighborhood, profile.city].filter(Boolean).join(', ') || 'Manaus, AM';
   document.querySelector('#hours-copy').textContent = profile.hours || 'Segunda a sábado · 09h às 19h';
-  document.querySelector('#client-login-link').href = demo ? 'cliente-login.html?demo=1' : `cliente-login.html?return=shop&slug=${encodeURIComponent(profile.slug)}`;
+  const accountLink = document.querySelector('#client-login-link');
+  accountLink.textContent = auth.currentUser && !demo ? 'Meus pedidos' : 'Entrar';
+  accountLink.href = demo ? 'cliente-login.html?demo=1' : auth.currentUser
+    ? 'cliente-area.html' : `cliente-login.html?return=shop&slug=${encodeURIComponent(profile.slug)}`;
 
   for (const service of profile.services || []) {
     const item = document.createElement('article');
@@ -105,6 +108,7 @@ async function readShop() {
     renderShop(profile);
     bannerTitle.textContent = 'PRÉVIA DE DEMONSTRAÇÃO';
     bannerMessage.textContent = 'Esta página mostra dados de exemplo; não está publicada.';
+    document.querySelector('#preview-edit-link').href = 'configurar-negocio.html?demo=1';
     banner.hidden = false;
     return;
   }
@@ -122,8 +126,9 @@ async function readShop() {
     shop = profile;
     renderShop(profile);
     if (preview && profile.status !== 'published') {
-      bannerTitle.textContent = 'PRÉVIA DO SEU SITE';
+      bannerTitle.textContent = 'ETAPA 4 DE 4 · PRÉVIA DO SEU SITE';
       bannerMessage.textContent = 'Este rascunho só fica visível para a equipe da barbearia.';
+      document.querySelector('#preview-edit-link').href = `configurar-negocio.html?shopId=${encodeURIComponent(profile.shopId)}`;
       publishButton.hidden = false;
       banner.hidden = false;
       document.querySelector('#pedido').hidden = true;
@@ -161,13 +166,40 @@ const submit = document.querySelector('#booking-submit');
 const confirm = document.querySelector('#booking-confirm');
 const fields = [serviceSelect, barberSelect, dateInput, nameInput, phoneInput];
 const draftKey = 'cortecerto.pending.booking';
+const schedule = document.querySelector('#booking-schedule');
+const contact = document.querySelector('#booking-contact');
+const barberField = document.querySelector('#booking-barber-field');
 let slotQuery = 0;
 let pendingReview = null;
+
+function selectedLabel(input) {
+  return input.selectedOptions[0]?.textContent || '';
+}
+
+function selectedTime() {
+  if (!dateInput.value) return 'A escolher';
+  const date = dateInput.value.split('-').reverse().join('/');
+  return timeInput.value ? `${date} às ${timeInput.value}` : date;
+}
+
+function updateBookingSteps() {
+  const serviceChosen = Boolean(serviceSelect.value);
+  barberField.hidden = !serviceChosen || barberSelect.options.length <= 2;
+  schedule.hidden = !serviceChosen;
+  contact.hidden = !timeInput.value;
+  submit.hidden = contact.hidden || Boolean(pendingReview);
+  dateInput.required = !schedule.hidden;
+  nameInput.required = !contact.hidden;
+  phoneInput.required = !contact.hidden;
+  document.querySelector('#summary-service').textContent = serviceChosen ? selectedLabel(serviceSelect) : 'A escolher';
+  document.querySelector('#summary-barber').textContent = selectedLabel(barberSelect) || 'Sem preferência';
+  document.querySelector('#summary-time').textContent = selectedTime();
+}
 
 function closeReview() {
   pendingReview = null;
   review.hidden = true;
-  submit.hidden = false;
+  updateBookingSteps();
 }
 
 async function loadTimes(previousTime) {
@@ -176,6 +208,7 @@ async function loadTimes(previousTime) {
   timeError.hidden = true;
   timeInput.value = '';
   timeOptions.replaceChildren();
+  updateBookingSteps();
   if (!shop || !serviceSelect.value || !dateInput.value || !dateInput.validity.valid || !barberSelect.value) {
     slotMessage.textContent = 'Selecione o serviço e a data para ver os horários.';
     return;
@@ -200,13 +233,14 @@ async function loadTimes(previousTime) {
         }
         timeInput.value = time;
         timeError.hidden = true;
+        updateBookingSteps();
       });
       timeOptions.append(button);
       if (time === previousTime) button.click();
     }
-  } catch {
+  } catch (error) {
     if (queryId !== slotQuery) return;
-    slotMessage.textContent = 'Não foi possível consultar a agenda.';
+    slotMessage.textContent = error.message || 'Não foi possível consultar a agenda.';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'time-option';
@@ -222,7 +256,7 @@ for (const field of fields.slice(0, 3)) field.addEventListener('change', () => l
 for (const field of fields.slice(3)) field.addEventListener('input', closeReview);
 document.querySelector('#booking-edit').addEventListener('click', () => {
   closeReview();
-  serviceSelect.focus();
+  nameInput.focus();
 });
 
 form.addEventListener('submit', (event) => {
@@ -245,10 +279,16 @@ form.addEventListener('submit', (event) => {
     slug: shop.slug, serviceId: serviceSelect.value, barberId: barberSelect.value,
     date: dateInput.value, time: timeInput.value, customerName, customerPhone,
   };
-  const service = serviceSelect.selectedOptions[0].textContent;
-  const barber = barberSelect.selectedOptions[0].textContent;
-  const date = pendingReview.date.split('-').reverse().join('/');
-  document.querySelector('#booking-review-details').textContent = [service, barber, date + ' às ' + pendingReview.time, customerName, customerPhone].join(' · ');
+  if (!demo) {
+    let previous;
+    try { previous = JSON.parse(sessionStorage.getItem(draftKey)); } catch { /* Rascunho inválido. */ }
+    pendingReview.requestId = previous?.requestId && Object.keys(pendingReview).every((key) => pendingReview[key] === previous[key])
+      ? previous.requestId : crypto.randomUUID();
+  }
+  document.querySelector('#review-service').textContent = selectedLabel(serviceSelect);
+  document.querySelector('#review-barber').textContent = selectedLabel(barberSelect);
+  document.querySelector('#review-time').textContent = selectedTime();
+  document.querySelector('#review-contact').textContent = `${customerName} · ${customerPhone}`;
   confirm.textContent = demo ? 'Continuar na demonstração' : auth.currentUser ? 'Enviar solicitação' : 'Entrar para enviar';
   submit.hidden = true;
   review.hidden = false;
@@ -263,16 +303,18 @@ confirm.addEventListener('click', async () => {
     location.href = 'cliente-login.html?demo=1';
     return;
   }
+  sessionStorage.setItem(draftKey, JSON.stringify(payload));
   if (!auth.currentUser) {
-    sessionStorage.setItem(draftKey, JSON.stringify(payload));
     location.href = 'cliente-login.html?return=booking';
     return;
   }
   confirm.disabled = true;
+  const edit = document.querySelector('#booking-edit');
+  edit.disabled = true;
   for (const field of fields) field.disabled = true;
   for (const button of timeOptions.children) button.disabled = true;
   try {
-    await requestBooking(payload);
+    const result = await requestBooking(payload);
     sessionStorage.removeItem(draftKey);
     form.reset();
     barberSelect.value = 'any';
@@ -280,15 +322,17 @@ confirm.addEventListener('click', async () => {
     const link = document.createElement('a');
     link.href = 'cliente-area.html';
     link.textContent = 'Acompanhar na área do cliente';
-    successBox.replaceChildren('Solicitação enviada. Aguardando aprovação da barbearia. ', link);
+    successBox.replaceChildren(result.status === 'pending' ? 'Solicitação enviada. Aguardando aprovação da barbearia. ' : 'Esta solicitação já foi registrada. Confira o estado atual na sua conta. ', link);
   } catch {
     await loadTimes(payload.time);
     successBox.textContent = 'Não foi possível enviar a solicitação. Confira os horários atualizados e tente novamente.';
   } finally {
     confirm.disabled = false;
+    edit.disabled = false;
     for (const field of fields) field.disabled = false;
     for (const button of timeOptions.children) button.disabled = false;
     successBox.hidden = false;
+    successBox.focus();
   }
 });
 

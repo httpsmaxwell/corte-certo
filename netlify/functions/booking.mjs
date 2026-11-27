@@ -5,6 +5,11 @@ import {
 const operations = new Map(Object.entries({
   bookingAvailability, bookingRequest, bookingGetAgenda, bookingSaveAgenda, bookingDecide,
 }));
+
+export const config = {
+  path: '/.netlify/functions/booking',
+  rateLimit: { windowLimit: 45, windowSize: 60, aggregateBy: ['ip', 'domain'] },
+};
 const statuses = {
   'invalid-argument': 400, unauthenticated: 401, 'permission-denied': 403,
   'not-found': 404, 'failed-precondition': 409,

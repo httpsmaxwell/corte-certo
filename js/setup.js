@@ -12,6 +12,8 @@ if (!currentUser && !demoMode) {
   const editingShopId = new URLSearchParams(location.search).get('shopId');
   const KEY = demoMode ? 'cortecerto.demo.v1' : `cortecerto.owner.draft.${currentUser?.uid || 'unknown'}${editingShopId ? '.' + editingShopId : ''}`;
   const nextStep = (page) => page + (editingShopId ? '?shopId=' + encodeURIComponent(editingShopId) : demoMode ? '?demo=1' : '');
+  const back = document.querySelector('.setup-actions a');
+  if (back) back.href = nextStep(back.getAttribute('href'));
   const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
@@ -37,7 +39,7 @@ if (!currentUser && !demoMode) {
       const profile = profileSnapshot.data();
       editingStatus = profile.status;
       existingBarbers = (profile.barbers || []).filter(({id}) => id !== 'any');
-      if (!draft.shop || document.querySelector('#business-form')) {
+      if (!draft.shop) {
         draft.shop = { ...profile, barbers: existingBarbers.map(({name}) => name) };
         write(draft);
       }
@@ -154,6 +156,7 @@ if (!currentUser && !demoMode) {
           batch.set(siteRef, profile);
         }
         await batch.commit();
+        if (editingShopId) localStorage.removeItem(KEY);
         window.location.href = editingShopId
           ? `admin.html?shopId=${encodeURIComponent(editingShopId)}`
           : `site.html?slug=${encodeURIComponent(draft.shop.slug)}&preview=1`;

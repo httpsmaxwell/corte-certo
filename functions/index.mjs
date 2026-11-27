@@ -1,4 +1,5 @@
 import { cert, initializeApp } from 'firebase-admin/app';
+import { createHash, randomUUID } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { normalizeAgenda, listSlots } from './agenda.mjs';
@@ -121,14 +122,18 @@ export const bookingRequest = endpoint(({data, auth}) => {
   const time = string(data.time, 5, /^\d{2}:\d{2}$/);
   const customerName = string(data.customerName, 80);
   const customerPhone = string(data.customerPhone, 24);
+  const requestId = data.requestId === undefined ? randomUUID() : id(data.requestId);
   return db.runTransaction(async (tx) => {
     const { shop, site } = await publicShop(tx, data.slug);
+    const key = createHash('sha256').update(JSON.stringify([auth.uid, requestId])).digest('hex');
+    const ref = shop.collection('appointments').doc(key);
+    const previous = await tx.get(ref);
+    if (previous.exists) return { appointmentId: ref.id, status: previous.data().status };
     const state = await schedule(tx, shop, input.date);
     const slot = slotsFor(state, input, site).find((candidate) => candidate.time === time);
     if (!slot) fail('failed-precondition', 'Horário indisponível. Escolha outro.');
     const service = state.agenda.services.find(({id}) => id === input.serviceId);
     const barber = state.agenda.barbers.find(({id}) => id === input.barberId);
-    const ref = shop.collection('appointments').doc();
     tx.create(ref, {
       shopId: shop.id, slug: site.slug, clientUid: auth.uid, customerName, customerPhone,
       serviceSnapshot: service, barberSnapshot: barber ? {id: barber.id, name: barber.name} : {id: 'any', name: 'Sem preferência'},

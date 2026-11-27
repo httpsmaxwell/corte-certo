@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/platform-ux.css">
 </head>
 <body class="app-shell workspace-page">
   <div class="demo-banner app-demo-banner" id="platform-banner">ÁREA RESTRITA DO CORTECERTO <span id="platform-message">Entre com sua conta de administrador.</span><a href="index.html">Sair</a></div>
@@ -16,8 +17,22 @@
   <main class="workspace-main" id="platform-content" hidden>
     <div class="workspace-heading"><div><span class="eyebrow">ADMINISTRAÇÃO DA PLATAFORMA</span><h1>Todas as barbearias</h1><p>Visão operacional do CorteCerto. Ações ficam restritas à equipe da plataforma.</p></div><button class="button button-outline" id="platform-signout" type="button">Sair</button></div>
     <section class="workspace-stats" id="platform-stats"></section>
-    <section class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">TENANTS</span><h2>Barbearias cadastradas</h2></div></div><div id="platform-shops" class="compact-list"></div></section>
-    <section class="dashboard-panel platform-appointments"><div class="panel-heading"><div><span class="eyebrow">PEDIDOS</span><h2>Agendamentos recentes</h2></div></div><div id="platform-appointments" class="schedule-list"></div></section>
+    <section class="dashboard-panel"><h2>Barbearias cadastradas</h2>
+      <div class="platform-filters">
+        <label>Buscar barbearia<input id="platform-shop-search" type="search" placeholder="Nome ou endereço do site"></label>
+        <label>Publicação<select id="platform-shop-status"><option value="">Todas</option><option value="published">Publicadas</option><option value="draft">Rascunhos</option></select></label>
+      </div>
+      <div id="platform-shops" class="platform-list"></div>
+      <div class="platform-pager" id="platform-shop-pager"></div>
+    </section>
+    <section class="dashboard-panel platform-appointments"><h2>Agendamentos recentes</h2>
+      <div class="platform-filters">
+        <label>Buscar pedido<input id="platform-request-search" type="search" placeholder="Cliente, barbearia ou serviço"></label>
+        <label>Situação<select id="platform-request-status"><option value="">Todas</option><option value="pending">Aguardando aprovação</option><option value="approved">Confirmado</option><option value="declined">Recusado</option><option value="cancelled">Cancelado</option><option value="expired">Expirado</option><option value="contacted">Em contato</option></select></label>
+      </div>
+      <div id="platform-appointments" class="platform-list"></div>
+      <div class="platform-pager" id="platform-request-pager"></div>
+    </section>
   </main>
   <section class="auth-layout" id="platform-login"><div class="auth-card"><span class="eyebrow">ACESSO INTERNO</span><h1>Administração do CorteCerto.</h1><p>Esta área não é o painel da barbearia. Só contas cadastradas como administradoras da plataforma podem entrar.</p><button class="button button-google" id="platform-google" type="button"><span class="google-g">G</span> Entrar com Google</button><div class="auth-divider"><span>ou entre com e-mail</span></div><form class="auth-form" id="platform-email-form"><label for="platform-email">E-mail</label><input id="platform-email" type="email" autocomplete="username" required><label for="platform-password">Senha</label><input id="platform-password" type="password" autocomplete="current-password" required><button class="button button-primary button-full" type="submit">Entrar</button></form><p class="auth-message" id="platform-auth-message" role="status" aria-live="polite" hidden></p><button class="text-link auth-mode" id="platform-signout-login" type="button" hidden>Usar outra conta</button><p class="auth-foot">A permissão é concedida pelo proprietário do projeto Firebase; não é possível criar uma conta administradora nesta tela.</p></div><aside class="auth-aside"><span class="eyebrow">CORTECERTO</span><h2>Uma visão<br>da plataforma.</h2><ul><li>Barbearias cadastradas</li><li>Estado de publicação</li><li>Pedidos recebidos</li></ul></aside></section>
   <script type="module" src="js/platform-admin.js"></script>

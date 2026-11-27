@@ -20,6 +20,63 @@ function escape(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
+const states = {
+  published: ['Publicado', 'positive'],
+  draft: ['Rascunho', 'neutral'],
+  approved: ['Confirmado', 'positive'],
+  pending: ['Aguardando aprovação', 'pending'],
+  declined: ['Recusado', 'negative'],
+  cancelled: ['Cancelado', 'negative'],
+  expired: ['Expirado', 'neutral'],
+  contacted: ['Em contato', 'pending'],
+};
+
+function badge(status) {
+  const [label, tone] = Object.hasOwn(states, status) ? states[status] : ['Sem situação', 'neutral'];
+  return `<span class="status-pill platform-state-${tone}">${label}</span>`;
+}
+
+function searchable(value) {
+  return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+function pagedList({ prefix, box, items, fields, status, render, empty }) {
+  const search = document.querySelector(`#platform-${prefix}-search`);
+  const filter = document.querySelector(`#platform-${prefix}-status`);
+  const pager = document.querySelector(`#platform-${prefix}-pager`);
+  const previous = document.createElement('button');
+  const next = document.createElement('button');
+  const summary = document.createElement('span');
+  const size = 10;
+  let page = 0;
+  for (const [button, label] of [[previous, 'Anterior'], [next, 'Próxima']]) {
+    button.type = 'button';
+    button.className = 'button button-outline button-small';
+    button.textContent = label;
+  }
+  summary.setAttribute('role', 'status');
+  pager.replaceChildren(previous, summary, next);
+  function draw() {
+    const needle = searchable(search.value.trim());
+    const matching = items.filter((item) => (!filter.value || status(item) === filter.value)
+      && (!needle || fields(item).some((value) => searchable(value).includes(needle))));
+    const start = page * size;
+    box.innerHTML = matching.length ? matching.slice(start, start + size).map(render).join('') : `<p class="empty-state">${items.length ? 'Nenhum resultado para estes filtros.' : empty}</p>`;
+    summary.textContent = matching.length ? `${start + 1}–${Math.min(start + size, matching.length)} de ${matching.length}` : '0 resultados';
+    previous.disabled = page === 0;
+    next.disabled = start + size >= matching.length;
+  }
+  search.oninput = filter.onchange = () => { page = 0; draw(); };
+  previous.onclick = () => { if (page > 0) page -= 1; draw(); };
+  next.onclick = () => { page += 1; draw(); };
+  draw();
+}
+
+function appointmentStatus(appointment) {
+  return appointment.status === 'pending' && appointment.requestedAt?.toMillis?.() <= Date.now()
+    ? 'expired' : appointment.status;
+}
+
 async function renderPlatform(user) {
   if (!user || loadingUid === user.uid) return;
   loadingUid = user.uid;
@@ -47,11 +104,22 @@ async function renderPlatform(user) {
     const recentAppointments = appointmentsSnapshot.docs;
     const appointmentCount = recentAppointments.length;
     document.querySelector('#platform-stats').innerHTML = `<article><span>Barbearias</span><b>${shops.length}</b><small>Contas cadastradas</small></article><article><span>Pedidos recentes</span><b>${appointmentCount}</b><small>Até 50 pedidos de todas as barbearias</small></article><article><span>Sites publicados</span><b>${shops.filter((shop) => shop.status === 'published').length}</b><small>Vitrines públicas</small></article>`;
-    shopsBox.innerHTML = shops.length ? shops.map((shop) => `<div><span><b>${escape(shop.name)}</b><small>${escape(shop.slug)} · ${escape(shop.status)} · dono ${escape(shop.ownerUid)}</small></span><a class="text-link" href="${shop.status === 'published' ? `site.html?slug=${encodeURIComponent(shop.slug)}` : `site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`}">Abrir site ↗</a></div>`).join('') : '<p class="empty-state">Nenhuma barbearia cadastrada ainda.</p>';
-    appointmentsBox.innerHTML = appointmentCount ? recentAppointments.map((item) => {
-      const appointment = item.data();
-      return `<article class="schedule-row"><time>${escape(appointment.requestedDate || '')} ${escape(appointment.requestedTime || '')}</time><div class="schedule-person"><b>${escape(appointment.customerName)}</b><span>${escape(appointment.slug)} · ${escape(appointment.customerPhone)} · ${escape(appointment.serviceSnapshot?.name)} · ${escape(appointment.barberSnapshot?.name)}</span></div><span class="status-pill ${appointment.status === 'pending' ? 'pending' : 'confirmed'}">${escape(appointment.status)}</span></article>`;
-    }).join('') : '<p class="empty-state">Ainda não há pedidos de horário.</p>';
+    const shopNames = new Map(shops.map((shop) => [shop.slug, shop.name]));
+    pagedList({
+      prefix: 'shop', box: shopsBox, items: shops, fields: (shop) => [shop.name, shop.slug],
+      status: (shop) => shop.status, empty: 'Nenhuma barbearia cadastrada ainda.',
+      render: (shop) => `<article class="platform-item"><div><b>${escape(shop.name)}</b><p>${escape(shop.slug)}</p></div>${badge(shop.status)}<details><summary>Detalhes</summary><p>Identificador do responsável: ${escape(shop.ownerUid)}</p></details><a class="text-link" href="site.html?slug=${escape(encodeURIComponent(shop.slug))}${shop.status === 'published' ? '' : '&amp;preview=1'}">${shop.status === 'published' ? 'Abrir site' : 'Ver prévia'}</a></article>`,
+    });
+    pagedList({
+      prefix: 'request', box: appointmentsBox, items: recentAppointments.map((item) => item.data()),
+      fields: (item) => [item.customerName, item.slug, shopNames.get(item.slug), item.serviceSnapshot?.name],
+      status: appointmentStatus, empty: 'Ainda não há pedidos de horário.',
+      render: (item) => {
+        const date = item.requestedDate?.split('-').reverse().join('/');
+        const description = [shopNames.get(item.slug) || item.slug, item.serviceSnapshot?.name, item.barberSnapshot?.name].filter(Boolean).join(' · ');
+        return `<article class="platform-item"><div><b>${escape(item.customerName)}</b><p>${escape(description)}</p><time>${escape([date, item.requestedTime].filter(Boolean).join(' às '))}</time></div>${badge(appointmentStatus(item))}<details><summary>Ver contato</summary><p>${escape(item.customerPhone || 'Telefone indisponível')}</p></details></article>`;
+      },
+    });
   } catch (error) {
     loadingUid = '';
     showMessage(error.code === 'permission-denied'
