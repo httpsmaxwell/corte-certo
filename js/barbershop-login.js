@@ -70,7 +70,7 @@ async function openOwnerDestination(user) {
       return;
     }
     const shops = await getDocs(query(collection(db, 'barbershops'), where('ownerUid', '==', user.uid)));
-    if (shops.empty) location.replace('configurar-negocio.html');
+    if (shops.empty) location.replace('criar-site.html');
     else location.replace(`admin.html?shopId=${encodeURIComponent(shops.docs[0].id)}`);
   } catch (error) {
     routing = false;

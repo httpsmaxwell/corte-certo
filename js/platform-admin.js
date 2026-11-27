@@ -99,12 +99,13 @@ async function renderPlatform(user) {
     const shops = await Promise.all(shopsSnapshot.docs.map(async (item) => {
       const shop = { id: item.id, ...item.data() };
       const profile = await getDoc(doc(db, 'publicSites', shop.slug));
-      return { ...shop, name: profile.exists() ? profile.data().name : shop.slug };
+      return { ...shop, name: profile.data()?.name ?? shop.slug, chooseBarber:profile.data()?.config?.recursos?.escolherBarbeiro === true };
     }));
     const recentAppointments = appointmentsSnapshot.docs;
     const appointmentCount = recentAppointments.length;
     document.querySelector('#platform-stats').innerHTML = `<article><span>Barbearias</span><b>${shops.length}</b><small>Contas cadastradas</small></article><article><span>Pedidos recentes</span><b>${appointmentCount}</b><small>Até 50 pedidos de todas as barbearias</small></article><article><span>Sites publicados</span><b>${shops.filter((shop) => shop.status === 'published').length}</b><small>Vitrines públicas</small></article>`;
     const shopNames = new Map(shops.map((shop) => [shop.slug, shop.name]));
+    const teamShops = new Set(shops.filter(({chooseBarber})=>chooseBarber).map(({slug})=>slug));
     pagedList({
       prefix: 'shop', box: shopsBox, items: shops, fields: (shop) => [shop.name, shop.slug],
       status: (shop) => shop.status, empty: 'Nenhuma barbearia cadastrada ainda.',
@@ -116,7 +117,7 @@ async function renderPlatform(user) {
       status: appointmentStatus, empty: 'Ainda não há pedidos de horário.',
       render: (item) => {
         const date = item.requestedDate?.split('-').reverse().join('/');
-        const description = [shopNames.get(item.slug) || item.slug, item.serviceSnapshot?.name, item.barberSnapshot?.name].filter(Boolean).join(' · ');
+        const description = [shopNames.get(item.slug) || item.slug, item.serviceSnapshot?.name, teamShops.has(item.slug) ? item.barberSnapshot?.name : ''].filter(Boolean).join(' · ');
         return `<article class="platform-item"><div><b>${escape(item.customerName)}</b><p>${escape(description)}</p><time>${escape([date, item.requestedTime].filter(Boolean).join(' às '))}</time></div>${badge(appointmentStatus(item))}<details><summary>Ver contato</summary><p>${escape(item.customerPhone || 'Telefone indisponível')}</p></details></article>`;
       },
     });

@@ -24,6 +24,19 @@
 .booking-review-note { background: #f6efd8; color: #654e17; padding: .65rem .8rem; border-radius: .55rem; font-size: .875rem; }
 .booking-review-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .booking-review-actions .button { flex: 1 1 auto; gap: .4rem; }
+.booking-days, .booking-date-nav { display: flex; gap: .45rem; }
+.booking-date-nav { justify-content: space-between; margin-bottom: .4rem; }
+.booking-days { overflow-x: auto; padding: .25rem .2rem .45rem; }
+.booking-date-nav button, .booking-days button {
+  min-height: 44px; border: 1px solid #767a6c; border-radius: .45rem;
+  background: #fff; color: #29311f; font-size: .875rem; padding: .3rem .5rem;
+}
+.booking-days button { flex: 0 0 auto; min-width: 72px; }
+.booking-days button small { display: block; font-size: .72rem; }
+.booking-days button[aria-pressed="true"] { background: #e7f1cf; border: 2px solid #425827; }
+.booking-days button:disabled, .booking-date-nav button:disabled { background: #eeede8; color: #66685f; border-style: dashed; }
+.booking-card .time-option { min-height: 48px; }
+#booking-service-meta { margin: .45rem 0 0; font-weight: 700; color: #435223; }
 .booking-edit { border: 1px solid #797d70; color: #24271f; background: transparent; }
 #booking-success a { text-decoration: underline; }
 
@@ -53,3 +66,9 @@
   #customer-content .appointment-row { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   #customer-content .appointment-row .status-pill { justify-self: start; }
 }
+.public-site[data-shop-theme="clean"] .public-hero { background: #eef2e6; color: #252b1e; }
+.public-site[data-shop-theme="clean"] .public-hero::after { display: none; }
+.public-site[data-shop-theme="clean"] .public-hero :is(p, .eyebrow, h1 em) { color: #3c5124; }
+.public-site[data-shop-theme="clean"] .public-hero :focus-visible { outline-color:#365319; }
+.public-site[data-shop-theme="urbano"] .public-hero { background-color:#20202e; }
+.public-site[data-shop-theme="urbano"] .public-hero::after { opacity:.35; }

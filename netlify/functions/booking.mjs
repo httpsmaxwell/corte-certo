@@ -31,8 +31,8 @@ export default async function booking(request) {
     let auth;
     if (handler !== bookingAvailability) {
       const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
-      if (!token) throw new BookingError('unauthenticated','Entre na sua conta.');
-      try { auth = await verifyBookingToken(token); }
+      if (!token && handler !== bookingRequest) throw new BookingError('unauthenticated','Entre na sua conta.');
+      try { if (token) auth = await verifyBookingToken(token); }
       catch { throw new BookingError('unauthenticated','Entre novamente na sua conta.'); }
     }
     return reply({result:await handler({data:input.data,auth})}, 200);

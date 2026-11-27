@@ -51,6 +51,8 @@ export function normalizeAgenda(value) {
   requireValid(record(value), 'Informe a configuração da agenda.');
   requireValid(value.timezone === undefined || value.timezone === TIME_ZONE, 'A agenda usa o fuso de Manaus.');
   const stepMinutes = value.stepMinutes ?? 15;
+  const capacity = value.capacity ?? 1;
+  requireValid(Number.isInteger(capacity) && capacity >= 1 && capacity <= 20, 'Escolha de 1 a 20 atendimentos simultâneos.');
   requireValid(Number.isInteger(stepMinutes) && stepMinutes >= 5 && stepMinutes <= 120, 'Use um intervalo de 5 a 120 minutos entre horários.');
   requireValid(Array.isArray(value.services) && value.services.length <= 50, 'Informe até 50 serviços.');
   requireValid(Array.isArray(value.barbers) && value.barbers.length <= 30, 'Informe até 30 profissionais.');
@@ -79,7 +81,22 @@ export function normalizeAgenda(value) {
       exceptions: Object.fromEntries(Object.entries(exceptions).map(([day, periods]) => [day, intervals(periods)])),
     };
   });
-  return { timezone: TIME_ZONE, stepMinutes, services, barbers };
+  return { timezone: TIME_ZONE, stepMinutes, capacity, services, barbers };
+}
+
+export function hasCapacity(start, end, bookings, capacity = 1) {
+  const events = [];
+  for (const booking of bookings) {
+    if (!overlaps(start, end, booking.start, booking.end)) continue;
+    events.push([Math.max(start, booking.start), 1], [Math.min(end, booking.end), -1]);
+  }
+  events.sort(([at, change], [other, otherChange]) => at - other || change - otherChange);
+  let occupied = 0;
+  for (const [, change] of events) {
+    occupied += change;
+    if (occupied >= capacity) return false;
+  }
+  return true;
 }
 
 export function overlaps(start, end, otherStart, otherEnd) {

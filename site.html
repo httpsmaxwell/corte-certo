@@ -28,16 +28,17 @@
           <h3 id="booking-summary-title">Seu pedido</h3>
           <dl>
             <div><dt>Serviço</dt><dd id="summary-service">A escolher</dd></div>
-            <div><dt>Profissional</dt><dd id="summary-barber">Sem preferência</dd></div>
+            <div hidden><dt>Profissional</dt><dd id="summary-barber">Sem preferência</dd></div>
             <div><dt>Dia e horário</dt><dd id="summary-time">A escolher</dd></div>
           </dl>
         </aside>
       </div>
       <form class="booking-card" id="booking-form">
         <fieldset class="booking-group">
-          <legend>1. Serviço e profissional</legend>
+          <legend>1. Serviço</legend>
           <label for="booking-service">Serviço</label>
           <select id="booking-service" name="service" required><option value="">Selecione um serviço</option></select>
+          <p id="booking-service-meta" role="status"></p>
           <div id="booking-barber-field" hidden>
             <label for="booking-barber">Profissional</label>
             <select id="booking-barber" name="barber"><option value="">Selecione um profissional</option></select>
@@ -45,8 +46,9 @@
         </fieldset>
         <fieldset class="booking-group" id="booking-schedule" hidden>
           <legend>2. Dia e horário</legend>
-          <label for="booking-date">Data</label>
-          <input id="booking-date" name="date" type="date" required>
+          <div class="booking-date-nav"><button type="button" id="booking-dates-prev">Dias anteriores</button><button type="button" id="booking-dates-next">Próximos dias</button></div>
+          <div id="booking-days" class="booking-days" role="group" aria-label="Dias disponíveis"></div>
+          <input id="booking-date" name="date" type="hidden">
           <span id="slots-label">Horários disponíveis</span>
           <p id="slot-message" role="status"></p>
           <div class="time-options" id="time-options" role="group" aria-labelledby="slots-label"></div>
@@ -65,11 +67,11 @@
           <h3 id="booking-review-title" tabindex="-1">Revise sua solicitação</h3>
           <dl>
             <div><dt>Serviço</dt><dd id="review-service"></dd></div>
-            <div><dt>Profissional</dt><dd id="review-barber"></dd></div>
+            <div hidden><dt>Profissional</dt><dd id="review-barber"></dd></div>
             <div><dt>Dia e horário</dt><dd id="review-time"></dd></div>
             <div><dt>Contato</dt><dd id="review-contact"></dd></div>
           </dl>
-          <p class="booking-review-note">Após o envio, o pedido fica aguardando aprovação da barbearia.</p>
+          <p class="booking-review-note">O pedido fica aguardando confirmação da barbearia.</p>
           <div class="booking-review-actions">
             <button class="button booking-edit" id="booking-edit" type="button">Editar dados</button>
             <button class="button button-primary" id="booking-confirm" type="button">Enviar solicitação</button>

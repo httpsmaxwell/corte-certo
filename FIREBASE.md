@@ -50,3 +50,8 @@ Antes de publicar, confirme o plano gratuito do site no Netlify e configure `COR
 Instale as dependências com `npm ci`. Rode `firebase emulators:exec --project demo-cortecerto --only firestore,auth "node functions/booking.integration.mjs"` para validar a agenda com duas barbearias. O teste chama o handler da Netlify Function e usa Auth e Firestore emulados. Use `node netlify/build.mjs` para gerar o diretório público.
 
 Coordene a publicação de índices, regras e frontend. As novas regras encerram a escrita pelo fluxo legado e a página nova precisa da função configurada. A área do cliente e a do administrador global usam índices de grupo de coleções incluídos em `firestore.indexes.json`. Após a publicação, configure a agenda de cada barbearia que for receber pedidos.
+## Agenda única e pedidos sem conta
+
+- A opção por barbearia é `publicSites/{slug}.config.recursos.escolherBarbeiro`. Sem esse booleano ou com `false`, a agenda é única. Para reativar a equipe, defina `true` no documento pelo Console do Firebase e revise os horários por profissional antes de anunciar o link.
+- A agenda única salva em `barbershops/{shopId}/bookingSettings/agenda-unica`. A agenda de equipe permanece em `bookingSettings/agenda`. Enquanto não houver agenda única salva, usa-se a agenda do profissional `solo` ou a do primeiro profissional existente. Reservas dos profissionais anteriores continuam bloqueando a agenda única.
+- A função Netlify recebe nome, WhatsApp e uma chave aleatória de reenvio para visitantes. A criação anônima acontece na função, sem permitir gravação direta no Firestore. A aprovação e as alterações continuam exigindo a autenticação do dono. Os avisos pelo WhatsApp são manuais.

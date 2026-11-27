@@ -1,9 +1,15 @@
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collectionGroup, onSnapshot, query, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { collectionGroup, doc, getDoc, onSnapshot, query, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
 import { isPlatformAdmin } from './platform-access.js';
 
 const demo = new URLSearchParams(location.search).get('demo') === '1';
+const teamAccess = new Map();
+function teamVisible(slug) {
+  if(!teamAccess.has(slug)) teamAccess.set(slug,getDoc(doc(db,'publicSites',slug))
+    .then((snapshot)=>snapshot.data()?.config?.recursos?.escolherBarbeiro === true).catch(()=>false));
+  return teamAccess.get(slug);
+}
 const banner = document.querySelector('#area-banner');
 const header = document.querySelector('#customer-header');
 const content = document.querySelector('#customer-content');
@@ -62,8 +68,15 @@ function renderRequest(snapshot) {
 
   const time = document.createElement('div'); time.className = 'appointment-time';
   const timeText = document.createElement('b'); timeText.textContent = request.requestedTime || '';
-  const barber = document.createElement('span'); barber.textContent = request.barberSnapshot?.name || 'Sem preferência';
-  time.append(timeText, barber);
+  time.append(timeText);
+  if (!demo && request.slug && request.barberSnapshot?.name) {
+    void teamVisible(request.slug).then((visible)=>{
+      if(!visible)return;
+      const barber=document.createElement('span');
+      barber.textContent=request.barberSnapshot.name;
+      time.append(barber);
+    });
+  }
 
   const status = document.createElement('span');
   const state = requestState(request);

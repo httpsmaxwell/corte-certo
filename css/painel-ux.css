@@ -178,3 +178,13 @@
   .owner-page .request-actions { grid-column: 1 / -1; }
   .owner-page .workspace-header nav { gap: 0 .75rem; }
 }
+.shop-day-slots { display: grid; grid-template-columns: repeat(auto-fit,minmax(8rem,1fr)); list-style: none; gap: .5rem; padding: 0; }
+.shop-day-slots li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .5rem; }
+.shop-slot-free { color: #c5ec99; background: #263921; }
+.shop-slot-partial { color: #d0edff; background: #284451; }
+.shop-slot-occupied { color: #ffe3a5; background: #4d3620; }
+.shop-slot-blocked { color: #dedbd4; background: #383831; }
+.owner-slot-action { flex: 1 1 100%; min-width: 0; }
+.owner-slot-action summary { min-height: 44px; padding-block: .5rem; cursor: pointer; }
+.owner-slot-action input, #shop-day-date { max-width: 100%; min-height: 44px; }
+.owner-durations > fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .5rem; }

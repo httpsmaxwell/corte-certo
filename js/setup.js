@@ -72,6 +72,8 @@ if (platformAdmin) {
 
   if (businessForm) {
     const shop = draft.shop || {};
+    const teamEnabled = shop.config?.recursos?.escolherBarbeiro === true;
+    document.querySelector('#setup-team').hidden = !teamEnabled;
     for (const [id, value] of Object.entries({ 'shop-name': shop.name, description: shop.description, city: shop.city || 'Manaus', neighborhood: shop.neighborhood, address: shop.address, phone: shop.phone, hours: shop.hours, barbers: Array.isArray(shop.barbers) ? shop.barbers.map((barber) => typeof barber === 'string' ? barber : barber.name).join('\n') : '' })) {
       const input = document.getElementById(id); if (input && value) input.value = value;
     }
@@ -81,7 +83,7 @@ if (platformAdmin) {
       const name = String(data.get('shopName') || '').trim();
       const city = String(data.get('city') || '').trim();
       if (slugify(name).length < 3 || !city) return;
-      const barbers = String(data.get('barbers') || '').split('\n').map((name) => name.trim()).filter(Boolean).slice(0, 20);
+      const barbers = teamEnabled ? String(data.get('barbers') || '').split('\n').map((name) => name.trim()).filter(Boolean).slice(0, 20) : (shop.barbers || []);
       draft.shop = { ...(draft.shop || {}), name, slug: editingShopId ? draft.shop?.slug : slugify(name), description: String(data.get('description') || '').trim() || 'Atendimento próximo e cuidado em cada detalhe.', city, neighborhood: String(data.get('neighborhood') || '').trim(), location: `BARBEARIA · ${city.toLocaleUpperCase('pt-BR')}`, address: [String(data.get('address') || '').trim(), city].filter(Boolean).join(', '), phone: String(data.get('phone') || '').trim(), hours: String(data.get('hours') || '').trim() || 'Segunda a sábado · 09h às 19h', barbers };
       if (write(draft)) window.location.href = nextStep('configurar-servicos.html');
     });

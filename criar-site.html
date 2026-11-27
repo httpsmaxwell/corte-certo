@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Criar meu site · CorteCerto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/onboarding.css">
+</head>
+<body class="onboarding">
+  <header class="onboarding-top"><a class="brand" href="index.html">CorteCerto</a><span id="step-label">Passo 1 de 7</span></header>
+  <progress id="step-progress" max="7" value="1" aria-label="Progresso do cadastro"></progress>
+  <main class="onboarding-layout">
+    <div>
+      <button class="button button-outline" type="button" id="open-preview" hidden>Ver prévia</button>
+      <h1 id="step-title" tabindex="-1">Crie o site da sua barbearia</h1>
+      <p id="step-description"></p>
+      <form id="onboarding-form">
+        <div id="step-fields"></div>
+        <p id="step-error" role="alert" hidden></p>
+        <div class="onboarding-actions">
+          <a id="leave-setup" href="index.html">Voltar</a>
+          <button class="onboarding-back" id="step-back" type="button" hidden>Voltar</button>
+          <button class="button button-primary" type="submit" id="step-next" disabled>Continuar</button>
+        </div>
+      </form>
+      <noscript><p>Ative o JavaScript para criar o site.</p></noscript>
+    </div>
+    <aside id="desktop-preview" aria-label="Prévia ao vivo"></aside>
+  </main>
+  <dialog id="mobile-preview" aria-labelledby="preview-title">
+    <div class="preview-top"><h2 id="preview-title">Prévia do site</h2><button class="button button-outline" type="button" id="close-preview">Fechar</button></div>
+    <div id="mobile-preview-content"></div>
+  </dialog>
+  <script type="module" src="js/onboarding.js"></script>
+</body>
+</html>
