@@ -106,6 +106,34 @@ if (platformAdmin) {
       const button = event.target.closest('[data-remove]'); if (!button || services.length <= 1) return;
       services.splice(Number(button.dataset.remove), 1); render();
     });
+    const PRESETS = {
+      degrade: { name: 'Corte Degradê', description: 'Degradê na régua, navalhado e acabamento.', price: 40 },
+      social: { name: 'Corte Social', description: 'Corte tradicional alinhado na tesoura e máquina.', price: 35 },
+      barba: { name: 'Barba Alinhada', description: 'Desenho de barba com toalha quente e pós-barba.', price: 30 },
+      combo: { name: 'Combo Corte + Barba', description: 'Cabelo e barba completos no capricho.', price: 65 },
+      pezinho: { name: 'Pezinho / Acabamento', description: 'Alinhamento de contornos e nuca.', price: 20 },
+      sobrancelha: { name: 'Sobrancelha', description: 'Limpeza e alinhamento na navalha.', price: 15 },
+    };
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        const model = PRESETS[key];
+        if (!model) return;
+        if (services.length >= 8) {
+          const error = document.querySelector('#setup-error');
+          error.textContent = 'Você pode adicionar até 8 serviços.';
+          error.hidden = false;
+          return;
+        }
+        if (services.length === 1 && !services[0].name.trim() && (Number(services[0].price) === 0 || !services[0].price)) {
+          services[0] = { ...model };
+        } else {
+          services.push({ ...model });
+        }
+        render();
+        editor.querySelector('.service-edit-row:last-of-type input')?.focus();
+      });
+    });
     document.querySelector('#add-service').addEventListener('click', () => {
       if (services.length >= 8) { const error = document.querySelector('#setup-error'); error.textContent = 'Na demonstração, você pode adicionar até 8 serviços.'; error.hidden = false; return; }
       services.push({ name: '', description: '', price: 0 }); render();

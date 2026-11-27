@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10100f">
-  <meta name="description" content="Crie o site da sua barbearia, compartilhe seu link e aprove pedidos de horário pelo CorteCerto.">
-  <title>CorteCerto — site e agendamento para barbearias</title>
+  <meta name="description" content="Crie o site da sua barbearia em Manaus em 3 minutos. Compartilhe seu link na bio do Instagram e aprove pedidos de horário pelo celular. Teste 30 dias grátis.">
+  <title>CorteCerto — Site e agendamento para barbearias em Manaus</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -17,91 +17,234 @@
   <header class="topbar">
     <a class="brand" href="index.html" aria-label="CorteCerto, início"><span class="brand-mark">C</span><span>corte<span class="brand-light">certo</span></span></a>
     <nav aria-label="Navegação principal">
+      <a class="landing-nav-demo" href="#como-funciona">Como funciona</a>
       <a class="landing-nav-demo" href="#demonstracao">Demonstração</a>
-      <a class="landing-panel-link" href="admin-login.html">Entrar no painel</a>
+      <a class="landing-nav-demo" href="#duvidas">Dúvidas</a>
+      <a class="landing-panel-link button button-outline button-small" href="admin-login.html">Entrar no painel</a>
     </nav>
   </header>
   <main>
     <section class="landing-intro wrap" aria-labelledby="landing-title">
-      <div>
-        <p class="landing-kicker">Para barbearias em Manaus</p>
-        <h1 id="landing-title">Sua barbearia com <em>site próprio e agendamento.</em></h1>
-        <p class="landing-lead">Compartilhe seu link no Instagram e no WhatsApp. Seus clientes escolhem um horário e você aprova os pedidos pelo painel.</p>
+      <div class="landing-hero-copy">
+        <p class="landing-kicker"><span class="status-dot"></span> Para barbearias em Manaus · 30 dias grátis</p>
+        <h1 id="landing-title">Pare de perder clientes no WhatsApp. Tenha seu <em>site de agendamento.</em></h1>
+        <p class="landing-lead">Compartilhe seu link na bio do Instagram e no WhatsApp. O cliente escolhe o serviço e o horário em segundos — você só confere e aprova com 1 toque no celular.</p>
+        <div class="landing-badges">
+          <span class="badge-pill">✓ 30 dias grátis sem cartão</span>
+          <span class="badge-pill">✓ Pronto em 3 minutos</span>
+          <span class="badge-pill">✓ Você aprova cada horário</span>
+          <span class="badge-pill">✓ Suporte em Manaus</span>
+        </div>
         <div class="landing-actions">
-          <a class="button button-primary" href="admin-login.html?mode=signup">Criar site da minha barbearia</a>
-          <a class="button button-outline" href="site.html?demo=1">Ver uma barbearia de exemplo</a>
+          <a class="button button-primary" href="admin-login.html?mode=signup">Criar site da minha barbearia grátis →</a>
+          <a class="button button-outline" href="#demonstracao">Ver como funciona na prática</a>
         </div>
       </div>
-      <div class="landing-example">
-        <span class="landing-example-label">Site de exemplo</span>
-        <strong>Estúdio Norte</strong>
-        <p>Corte, barba e horários em um link que seu cliente abre no celular.</p>
-        <a href="#demonstracao">Experimente o pedido de horário</a>
+      <div class="landing-mockup-wrapper">
+        <div class="phone-mockup">
+          <div class="phone-speaker"></div>
+          <div class="phone-screen">
+            <div class="phone-barbershop-header">
+              <span class="phone-tag">BARBEARIA EM MANAUS</span>
+              <strong>Estúdio Norte Barber</strong>
+              <p>Adrianópolis · Seg a Sáb · 09h às 19h</p>
+            </div>
+            <div class="phone-service-preview">
+              <div class="phone-service-card">
+                <div>
+                  <b>Corte Degradê</b>
+                  <small>45 min · Navalhado e lavagem</small>
+                </div>
+                <strong>R$ 45</strong>
+              </div>
+              <div class="phone-service-card is-highlight">
+                <div>
+                  <span class="mini-badge">Mais pedido</span>
+                  <b>Combo Corte + Barba</b>
+                  <small>75 min · Toalha quente</small>
+                </div>
+                <strong>R$ 75</strong>
+              </div>
+              <div class="phone-service-card">
+                <div>
+                  <b>Barba Terapia</b>
+                  <small>30 min · Massagem facial</small>
+                </div>
+                <strong>R$ 35</strong>
+              </div>
+            </div>
+            <div class="phone-booking-btn">Agendar meu horário →</div>
+            <div class="phone-floating-alert">
+              <span class="alert-icon">🔔</span>
+              <div>
+                <b>Novo pedido recebido!</b>
+                <small>Marcos · Corte Degradê · Amanhã às 15:00</small>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
+    <!-- Por que o CorteCerto -->
+    <section class="landing-benefits-section wrap">
+      <div class="section-title-center">
+        <p class="landing-kicker">Feito para a rotina do barbeiro</p>
+        <h2>Tudo o que sua barbearia precisa para faturar mais e organizar a agenda</h2>
+      </div>
+      <div class="features-grid">
+        <article class="feature-card">
+          <span class="feature-icon">✂️</span>
+          <h3>Não pare o corte para responder Zap</h3>
+          <p>Enquanto você está com a tesoura e a navalha na mão, seus clientes agendam sozinhos pelo link da bio do Instagram.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon">🛡️</span>
+          <h3>Você no controle total de quem senta na cadeira</h3>
+          <p>Nenhum horário entra na sua agenda sem a sua aprovação. Recebeu o alerta no painel? Clique em aprovar ou sugerir outro horário.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon">📱</span>
+          <h3>Sem aplicativo para o cliente baixar</h3>
+          <p>Seus clientes abrem o link direto no celular, leve e rápido, sem precisar cadastrar senha nem instalar nada da Play Store.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon">📍</span>
+          <h3>Suporte próximo e dedicado em Manaus</h3>
+          <p>Somos locais. Te ajudamos a cadastrar seus serviços, equipe e horários direto pelo WhatsApp para colocar no ar sem complicação.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Demonstração interativa -->
     <section class="landing-demo wrap" id="demonstracao" aria-labelledby="demo-title">
-      <h2 id="demo-title">Do pedido à confirmação</h2>
-      <p>Escolha um horário como cliente e aprove o pedido como dono. Esta demonstração usa dados fictícios.</p>
+      <div class="section-title-center">
+        <p class="landing-kicker">Teste agora mesmo</p>
+        <h2 id="demo-title">Veja como é rápido do pedido à aprovação</h2>
+        <p class="demo-subtitle">Simule um cliente pedindo horário na esquerda e aprove como dono na direita.</p>
+      </div>
       <div class="landing-demo-grid">
         <article class="landing-demo-client">
-          <p class="landing-kicker">Site da barbearia</p>
-          <h3>O que seu cliente vê</h3>
+          <div class="demo-card-head">
+            <span class="landing-kicker">Passo 1 · Cliente</span>
+            <h3>O que seu cliente vê no celular</h3>
+          </div>
           <form id="landing-demo-form">
-            <label for="landing-demo-service">Serviço</label>
+            <label for="landing-demo-service">Serviço desejado</label>
             <select id="landing-demo-service">
-              <option>Corte clássico</option>
-              <option>Barba completa</option>
-              <option>Corte e barba</option>
+              <option>Corte degradê navalhado</option>
+              <option>Barboterapia com toalha quente</option>
+              <option>Combo corte + barba completa</option>
             </select>
-            <label for="landing-demo-time">Horário</label>
+            <label for="landing-demo-time">Horário preferido</label>
             <select id="landing-demo-time">
               <option value="09:00">Amanhã, às 09:00</option>
-              <option value="10:30">Amanhã, às 10:30</option>
-              <option value="14:00">Amanhã, às 14:00</option>
+              <option value="11:30">Amanhã, às 11:30</option>
+              <option value="15:00">Amanhã, às 15:00</option>
+              <option value="17:30">Amanhã, às 17:30</option>
             </select>
-            <button class="button button-primary" type="submit">Enviar pedido de teste</button>
+            <button class="button button-primary button-full" type="submit">Enviar solicitação de horário →</button>
           </form>
           <p id="landing-demo-client-status" class="landing-demo-status" role="status" hidden></p>
         </article>
         <article class="landing-demo-owner">
-          <p class="landing-kicker">Painel da barbearia</p>
-          <h3>O que você vê</h3>
-          <p id="landing-demo-empty">O pedido aparece aqui assim que o cliente envia.</p>
+          <div class="demo-card-head">
+            <span class="landing-kicker">Passo 2 · Barbeiro</span>
+            <h3>O que você recebe no seu painel</h3>
+          </div>
+          <p id="landing-demo-empty">Aguardando o cliente enviar um pedido de horário ao lado…</p>
           <div id="landing-demo-request" hidden>
-            <strong>Cliente de exemplo</strong>
+            <span class="demo-alert-badge">NOVA SOLICITAÇÃO</span>
+            <strong class="demo-customer-name">Marcos Vinicius (Cliente)</strong>
             <p id="landing-demo-details"></p>
             <p id="landing-demo-owner-status" class="landing-demo-status" role="status"></p>
-            <button class="button button-primary" id="landing-demo-approve" type="button">Aprovar pedido</button>
-            <button class="button button-outline" id="landing-demo-reset" type="button" hidden>Fazer outra demonstração</button>
+            <div class="demo-owner-actions">
+              <button class="button button-primary" id="landing-demo-approve" type="button">✓ Aprovar agendamento</button>
+              <button class="button button-outline" id="landing-demo-reset" type="button" hidden>Testar outro agendamento</button>
+            </div>
           </div>
         </article>
       </div>
       <noscript><p>Ative o JavaScript para testar a demonstração interativa.</p></noscript>
     </section>
 
+    <!-- Como funciona -->
     <section class="landing-how wrap" id="como-funciona">
-      <h2>Seu site em três passos</h2>
-      <ol>
-        <li><strong>Crie sua página</strong><p>Cadastre seu negócio, serviços, preços e equipe. Confira a prévia antes de publicar.</p></li>
-        <li><strong>Compartilhe o link</strong><p>Coloque o site na bio do Instagram e compartilhe com seus clientes pelo WhatsApp.</p></li>
-        <li><strong>Aprove os pedidos</strong><p>Configure sua disponibilidade e confirme os melhores horários pelo painel.</p></li>
+      <div class="section-title-center">
+        <p class="landing-kicker">Simples e prático</p>
+        <h2>Sua barbearia pronta em 3 passos</h2>
+      </div>
+      <ol class="steps-grid">
+        <li>
+          <span class="step-num">01</span>
+          <strong>Cadastre em 3 minutos</strong>
+          <p>Informe o nome da sua barbearia, adicione seus serviços com 1 clique e personalize com a cor da sua marca.</p>
+        </li>
+        <li>
+          <span class="step-num">02</span>
+          <strong>Compartilhe o link exclusivo</strong>
+          <p>Coloque o link na bio do Instagram e no status do WhatsApp. Seus clientes entram direto pelo celular sem precisar baixar nada.</p>
+        </li>
+        <li>
+          <span class="step-num">03</span>
+          <strong>Aprove e atenda com tranquilidade</strong>
+          <p>Receba a notificação do pedido no seu painel, aprove com um toque e avise o cliente pelo WhatsApp sem estresse.</p>
+        </li>
       </ol>
     </section>
 
-    <section class="landing-offer wrap" id="criar">
-      <div>
-        <p class="landing-kicker">Feito em Manaus</p>
-        <h2>Experimente por 30 dias grátis</h2>
-        <p>Crie a página do seu negócio e conte com ajuda para colocar sua barbearia no ar.</p>
+    <!-- Perguntas Frequentes -->
+    <section class="landing-faq wrap" id="duvidas">
+      <div class="section-title-center">
+        <p class="landing-kicker">Tira-dúvidas</p>
+        <h2>Perguntas frequentes dos barbeiros</h2>
       </div>
-      <a class="button button-primary" href="admin-login.html?mode=signup">Criar conta e começar</a>
+      <div class="faq-grid">
+        <article class="faq-item">
+          <h3>Preciso cadastrar cartão de crédito para testar?</h3>
+          <p>Não! Você testa o CorteCerto por 30 dias gratuitamente com clientes reais, sem cadastrar cartão e sem nenhum compromisso.</p>
+        </article>
+        <article class="faq-item">
+          <h3>E se um cliente agendar num horário que não posso atender?</h3>
+          <p>Você tem o controle absoluto. Nenhum horário é confirmado automaticamente: você recebe o pedido no painel e só aprova se o horário estiver livre.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Meus clientes precisam baixar algum aplicativo?</h3>
+          <p>Não! Eles clicam no seu link (na bio do Instagram ou WhatsApp) e o site abre direto no navegador do celular, rápido e leve.</p>
+        </article>
+        <article class="faq-item">
+          <h3>Não entendo muito de tecnologia, vou conseguir usar?</h3>
+          <p>Com certeza. O sistema foi feito especificamente para quem trabalha na barbearia. É fácil de mexer e nós oferecemos suporte direto pelo WhatsApp em Manaus para te ajudar.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Oferta e Chamada Final -->
+    <section class="landing-offer wrap" id="criar">
+      <div class="offer-content">
+        <p class="landing-kicker">Comece hoje mesmo</p>
+        <h2>Experimente por 30 dias grátis</h2>
+        <p>Coloque sua barbearia no ar agora e receba seus primeiros pedidos online.</p>
+        <div class="offer-badges">
+          <span>✓ Sem taxa de adesão</span>
+          <span>✓ Sem fidelidade</span>
+          <span>✓ Suporte em Manaus</span>
+        </div>
+      </div>
+      <div class="offer-actions">
+        <a class="button button-primary button-large" href="admin-login.html?mode=signup">Criar site da minha barbearia grátis →</a>
+        <a class="button button-outline" href="site.html?demo=1">Ver site demonstrativo</a>
+      </div>
     </section>
   </main>
+
   <footer class="footer wrap">
     <a class="brand" href="index.html"><span class="brand-mark">C</span><span>corte<span class="brand-light">certo</span></span></a>
-    <a href="admin-cortecerto.html">Acesso interno</a>
-    <span>© 2026 CorteCerto</span>
+    <span>CorteCerto · Plataforma para barbearias em Manaus</span>
+    <div class="footer-links">
+      <a class="text-link" href="admin-login.html">Painel da Barbearia</a>
+      <a class="text-link" href="admin-cortecerto.html">Acesso interno</a>
+    </div>
   </footer>
 </body>
 </html>

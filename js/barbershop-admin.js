@@ -13,6 +13,28 @@ const main = document.querySelector('#shop-content');
 const accessError = document.querySelector('#shop-access-error');
 const accessMessage = document.querySelector('#shop-access-message');
 
+function setupShareBanner(siteUrl) {
+  const banner = document.querySelector('#shop-share-banner');
+  if (!banner) return;
+  const urlText = document.querySelector('#shop-public-url-text');
+  const openLink = document.querySelector('#btn-open-shop-link');
+  const copyBtn = document.querySelector('#btn-copy-shop-link');
+  if (urlText) urlText.textContent = siteUrl;
+  if (openLink) openLink.href = siteUrl;
+  if (copyBtn) {
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(siteUrl);
+        const originalText = copyBtn.textContent;
+        copyBtn.textContent = '✓ Link copiado!';
+        setTimeout(() => { copyBtn.textContent = originalText; }, 3000);
+      } catch {
+        window.prompt('Copie o link abaixo:', siteUrl);
+      }
+    };
+  }
+}
+
 function textNode(tag, text, className = '') {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -64,6 +86,20 @@ function makeAppointmentRow(snapshot, isOwner) {
   if (status === 'approved' && isOwner) {
     const actions = document.createElement('div');
     actions.className = 'request-actions';
+    if (data.customerPhone) {
+      const cleanPhone = String(data.customerPhone).replace(/\D/g, '');
+      if (cleanPhone.length >= 10) {
+        const fullPhone = cleanPhone.startsWith('55') ? cleanPhone : '55' + cleanPhone;
+        const serviceName = data.serviceSnapshot?.name || 'seu atendimento';
+        const dateFormatted = data.requestedDate ? data.requestedDate.split('-').reverse().join('/') : 'a data combinada';
+        const text = encodeURIComponent(`Olá, ${data.customerName || 'amigo'}! Seu agendamento para ${serviceName} no dia ${dateFormatted} às ${data.requestedTime || ''} foi aprovado com sucesso! Te esperamos.`);
+        const zap = textNode('a', '💬 Avisar no WhatsApp', 'button button-primary button-small button-whatsapp');
+        zap.href = `https://wa.me/${fullPhone}?text=${text}`;
+        zap.target = '_blank';
+        zap.rel = 'noopener';
+        actions.append(zap);
+      }
+    }
     const cancel = textNode('button', 'Cancelar reserva', 'button button-outline button-small');
     cancel.type = 'button';
     cancel.addEventListener('click', () => {
@@ -323,7 +359,9 @@ async function loadShop() {
   document.querySelector('#shop-banner-title').textContent = shop.status === 'published' ? 'BARBEARIA PUBLICADA' : 'RASCUNHO DA BARBEARIA';
   document.querySelector('#shop-banner-message').textContent = shop.status === 'published' ? 'Seu site está no ar.' : 'Seu site ainda não foi publicado.';
   document.querySelector('#shop-heading').textContent = profile.name || 'Sua barbearia';
-  document.querySelector('#shop-site-link').href = shop.status === 'published' ? `site.html?slug=${encodeURIComponent(shop.slug)}` : `site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`;
+  const publicRelative = shop.status === 'published' ? `site.html?slug=${encodeURIComponent(shop.slug)}` : `site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`;
+  document.querySelector('#shop-site-link').href = publicRelative;
+  setupShareBanner(new URL(publicRelative, location.href).href);
   document.querySelector('#edit-shop-link').href = `configurar-negocio.html?shopId=${encodeURIComponent(shopId)}`;
   const isOwner = membership.data().role === 'owner' && shop.ownerUid === auth.currentUser.uid;
   stopRequests?.();
@@ -422,6 +460,7 @@ if (demo) {
   document.querySelector('#shop-signout').href = 'admin-login.html';
   document.querySelector('#shop-signout').textContent = 'Sair';
   document.querySelector('#shop-site-link').href = 'site.html?demo=1';
+  setupShareBanner(new URL('site.html?demo=1', location.href).href);
   document.querySelector('#edit-shop-link').href = 'configurar-negocio.html?demo=1';
   void configureAgenda({ services: [{ id: 'corte', name: 'Corte clássico' }, { id: 'barba', name: 'Barba completa' }], barbers: [{ id: 'rafael', name: 'Rafael' }, { id: 'lucas', name: 'Lucas' }] });
 

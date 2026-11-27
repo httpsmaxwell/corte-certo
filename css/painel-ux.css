@@ -20,6 +20,61 @@
 }
 
 .owner-page .workspace-heading { margin-bottom: 1rem; }
+
+/* Card de destaque do Link da Bio */
+.owner-share-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.25rem 1.4rem;
+  background: radial-gradient(ellipse at top right, #253315, var(--surface) 70%);
+  border: 1px solid rgba(206, 237, 108, .35);
+  border-radius: 1rem;
+  margin-bottom: 1rem;
+}
+.share-tag {
+  display: block;
+  font-size: .75rem;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: .05em;
+  margin-bottom: .25rem;
+}
+.share-url {
+  display: block;
+  font-size: 1.15rem;
+  color: #fff;
+  word-break: break-all;
+  font-family: var(--sans);
+  margin-bottom: .25rem;
+}
+.share-copy p {
+  color: var(--muted);
+  font-size: .875rem;
+  margin: 0;
+}
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  align-items: center;
+}
+.share-actions .button {
+  white-space: nowrap;
+}
+
+/* Botão de avisar no WhatsApp */
+.button-whatsapp {
+  background: #25d366 !important;
+  color: #0b2e13 !important;
+  border-color: #25d366 !important;
+  font-weight: 700 !important;
+}
+.button-whatsapp:hover {
+  background: #1ebc59 !important;
+}
+
 .owner-page #shop-content:not([hidden]) { display: grid; gap: 1rem; }
 .owner-agenda-setup {
   margin: 0;

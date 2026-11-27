@@ -10,6 +10,17 @@
   <div class="demo-banner app-demo-banner" id="shop-banner" hidden><strong id="shop-banner-title">PAINEL DA BARBEARIA</strong><span id="shop-banner-message"></span><a href="admin-login.html" id="shop-signout">Sair</a></div>
   <header class="workspace-header" id="shop-header" hidden><a class="brand" href="index.html"><span class="brand-mark">C</span><span>corte<span class="brand-light">certo</span></span></a><nav aria-label="Painel da barbearia"><a href="#agenda">Pedidos</a><a id="shop-agenda-link" href="#shop-agenda-settings" hidden>Disponibilidade</a><a href="#equipe">Equipe</a><a href="#servicos-admin">Serviços</a><a id="shop-site-link" href="#">Ver meu site</a></nav></header>
   <main class="workspace-main admin-main" id="shop-content" hidden>
+    <section class="owner-share-card" id="shop-share-banner">
+      <div class="share-copy">
+        <span class="share-tag">LINK PÚBLICO DA SUA BARBEARIA</span>
+        <strong class="share-url" id="shop-public-url-text">carregando link...</strong>
+        <p>Coloque este link na bio do seu Instagram e envie para seus clientes no WhatsApp.</p>
+      </div>
+      <div class="share-actions">
+        <button type="button" class="button button-primary button-small" id="btn-copy-shop-link">📋 Copiar link da bio</button>
+        <a class="button button-outline button-small" id="btn-open-shop-link" href="#" target="_blank" rel="noopener">Abrir site ↗</a>
+      </div>
+    </section>
     <div class="workspace-heading"><div><span class="eyebrow">PAINEL DA BARBEARIA</span><h1 id="shop-heading">Sua operação</h1></div><a class="button button-outline" id="edit-shop-link" href="configurar-negocio.html">Editar meu site</a></div>
     <p class="owner-agenda-setup" id="shop-agenda-setup" hidden>Defina os horários para começar a receber pedidos. <a href="#shop-agenda-settings">Configurar agenda</a></p>
     <section class="dashboard-panel" id="agenda"><div class="panel-heading"><div><h2>Pedidos de horário</h2></div></div><h3>Fila de aprovação</h3><div class="schedule-list" id="shop-appointments"></div><p class="demo-caption" id="shop-appointment-note" role="status"></p><details id="shop-history-panel" hidden><summary>Histórico de decisões</summary><div class="schedule-list" id="shop-history"></div><p id="shop-history-note" role="status"></p><button class="button button-outline" type="button" id="shop-history-more" hidden>Carregar mais</button></details></section>
