@@ -180,6 +180,9 @@
 .empty-state { padding:24px 8px; text-align:center; }
 .empty-state h3 { margin:0 0 8px; }
 .empty-state p { margin:0; color:var(--muted); }
+.platform-access { color:#85867b; font-size:9px; }
+.platform-access:hover { color:var(--accent); }
+.request-actions { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
 .auth-foot { margin:17px 0 0; color:#87887e; text-align:center; font-size:9px; line-height:1.6; }
 .auth-aside .eyebrow { color:var(--accent); }
 .auth-aside h2 { margin:14px 0; font:800 38px/1.12 var(--display); letter-spacing:-1.8px; }
@@ -251,6 +254,7 @@
   .dashboard-panel { padding:17px 14px; }
   .appointment-row,.schedule-row { gap:9px; }
   .appointment-time { display:none; }
+  .request-actions { margin-left:0; }
   .panel-heading { align-items:flex-start; }
   .demo-banner.app-demo-banner { position:relative; }
 }

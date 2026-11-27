@@ -6,20 +6,20 @@ Produto independente para cada barbearia criar uma página própria, configurar 
 
 ## Estado atual
 
-A configuração da barbearia ainda é um rascunho local (`localStorage`). O Firebase independente do CorteCerto foi iniciado: o login de cliente usa Firebase Authentication por e-mail/senha ou Google, e a área de cliente exige uma sessão válida. O Firestore foi criado em `southamerica-east1`, mas está vazio e ainda não é usado pelo site.
+A integração inicial está preparada no código local: os donos podem criar tenants/vitrines, clientes podem pedir horários e os dois painéis leem dados com permissões diferentes. O Firestore foi criado em `southamerica-east1`, mas as regras em `firestore.rules` ainda não foram publicadas no Firebase.
 
-Os pedidos, horários, barbeiros, painel administrativo e onboarding continuam demonstrativos. Não usar para agendamentos reais nem tratar horários como confirmados. A autorização de proprietários/equipe, isolamento entre barbearias, regras do Firestore e criação de pedidos ainda precisam ser implementados antes de armazenar dados reais.
+Depois de publicar as regras e validar os fluxos, o cadastro de barbearia e os pedidos podem gravar dados reais. Os pedidos continuam solicitações pendentes; não existe disponibilidade de horários nem confirmação/reserva automática. Não use dados reais antes de implantar e validar as regras.
 
 ## Áreas do sistema
 
-O produto separa quatro jornadas para não misturar quem cria o site, quem agenda e quem administra:
+O produto tem quatro interfaces principais:
 
-1. **Onboarding do proprietário:** `index.html` e páginas `configurar-*.html` para montar a presença digital da barbearia.
-2. **Site público da barbearia:** `site.html` mostra informações, serviços, profissionais e opções demonstrativas de pedido de horário. É a página que o cliente final acessa pelo link da barbearia.
-3. **Área do cliente:** `cliente-login.html` oferece login/criação de conta com e-mail/senha ou Google; `cliente-area.html` exige sessão Firebase, mas ainda não consulta agendamentos.
-4. **Área administrativa:** `admin-login.html` representa entrada do proprietário/equipe; `admin.html` é o painel demonstrativo para agenda e operação da barbearia.
+1. **CorteCerto público e cadastro:** `index.html` apresenta o serviço e direciona donos de barbearia para cadastro/configuração.
+2. **Administração da plataforma:** `admin-cortecerto.html` mostra tenants e pedidos para uma conta autorizada em `platformAdmins/{uid}`.
+3. **Painel da barbearia:** `admin-login.html` é a entrada do dono; `admin.html` mostra apenas dados do tenant permitido. Convites e papéis separados para funcionários ainda não estão implementados.
+4. **Site e pedidos do cliente:** `site.html?slug=...` mostra a vitrine de uma barbearia. `cliente-login.html` e `cliente-area.html` dão acesso aos pedidos do cliente.
 
-O login de cliente já usa Firebase Authentication. A separação visual não substitui autorização: os papéis da equipe e o acesso por barbearia ainda precisam ser validados no backend.
+Os logins usam Firebase Authentication. As regras do Firestore limitam os dados por papel/tenant; publique-as conforme `FIREBASE.md` antes de usar dados reais.
 
 Abra `index.html` por um servidor HTTP local, por exemplo:
 
@@ -39,11 +39,11 @@ Depois acesse `http://localhost:8000/`.
 
 ## Próximos passos técnicos
 
-1. Confirmar o domínio Netlify em Authentication → Configurações → Domínios autorizados; incluir `localhost` para desenvolvimento se necessário.
-2. Definir e revisar regras do Firestore antes de habilitar qualquer leitura/escrita no cliente.
-3. Implementar criação confiável do tenant e associação do proprietário no servidor, com isolamento multi-tenant.
-4. Conectar conteúdo público e separar perfil público dos dados pessoais de pedidos.
-5. Implementar pedidos de horário e fluxo de resposta antes de apresentar agendamentos como funcionais.
+1. Publicar e conferir as regras do Firestore conforme `FIREBASE.md`.
+2. Cadastrar seu UID em `platformAdmins` pelo Console do Firebase para liberar o painel da plataforma.
+3. Fazer o primeiro cadastro de barbearia, publicar a vitrine e validar o acesso do dono.
+4. Exercitar pedidos pendentes e acesso a dados por cliente/barbearia antes de usar dados reais.
+5. Implementar convites/permissões da equipe e disponibilidade/confirmação segura antes de tratar pedidos como reservas.
 6. Definir termos, privacidade, retenção e exclusão de dados antes de abrir cadastros reais.
 
 ## Estrutura
@@ -54,9 +54,13 @@ Depois acesse `http://localhost:8000/`.
 - `configurar-aparencia.html`: cor de destaque e mensagem de boas-vindas.
 - `site.html`: prévia pública do site da barbearia.
 - `cliente-login.html` e `cliente-area.html`: autenticação e área do cliente (agendamentos pendentes).
-- `admin-login.html` e `admin.html`: jornada demonstrativa do proprietário/equipe.
+- `admin-login.html` e `admin.html`: acesso e painel da barbearia.
 - `css/styles.css`: estilos responsivos.
 - `js/app.js`: navegação do protótipo e persistência local demonstrativa.
 - `js/setup.js`: etapas do configurador e salvamento do rascunho no navegador.
 - `js/site.js`: renderização da prévia pública.
 - `js/firebase.js`, `js/cliente-login.js` e `js/cliente-area.js`: Firebase Authentication e sessão de cliente.
+- `admin-cortecerto.html`: painel privado de administração do CorteCerto.
+- `js/platform-admin.js` e `js/barbershop-admin.js`: leitura segregada da plataforma e da barbearia.
+- `js/barbershop-login.js`: login/cadastro de dono e acesso ao painel do tenant.
+- `firestore.rules`, `firebase.json`, `.firebaserc` e `FIREBASE.md`: isolamento inicial, alvo Firebase e instruções de ativação.

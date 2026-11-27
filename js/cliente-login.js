@@ -17,7 +17,30 @@ const googleButton = document.querySelector('#customer-google');
 const modeButton = document.querySelector('#customer-mode');
 const resetButton = document.querySelector('#customer-reset');
 const message = document.querySelector('#auth-message');
+const backLink = document.querySelector('.setup-exit');
 let creatingAccount = false;
+
+const loginParams = new URLSearchParams(location.search);
+if (loginParams.get('slug')) backLink.href = `site.html?slug=${encodeURIComponent(loginParams.get('slug'))}`;
+let navigating = false;
+
+function destinationAfterLogin() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('return') === 'booking') {
+    try {
+      const booking = JSON.parse(sessionStorage.getItem('cortecerto.pending.booking') || 'null');
+      if (booking?.slug) return `site.html?slug=${encodeURIComponent(booking.slug)}&continue=booking`;
+    } catch { /* Em caso de sessão inválida, abre a área do cliente. */ }
+  }
+  if (params.get('return') === 'shop' && params.get('slug')) return `site.html?slug=${encodeURIComponent(params.get('slug'))}`;
+  return 'cliente-area.html';
+}
+
+function goAfterLogin() {
+  if (navigating) return;
+  navigating = true;
+  window.location.replace(destinationAfterLogin());
+}
 
 function showMessage(text, isError = false) {
   message.textContent = text;
@@ -47,13 +70,13 @@ function updateMode() {
 
 try {
   const result = await getRedirectResult(auth);
-  if (result?.user) window.location.replace('cliente-area.html');
+  if (result?.user) goAfterLogin();
 } catch (error) {
   showMessage(friendlyError(error), true);
 }
 
 onAuthStateChanged(auth, (user) => {
-  if (user) window.location.replace('cliente-area.html');
+  if (user) goAfterLogin();
 });
 
 modeButton.addEventListener('click', () => {
@@ -70,7 +93,7 @@ form.addEventListener('submit', async (event) => {
     if (creatingAccount) await createUserWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
     else await signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
     showMessage('Acesso confirmado. Abrindo sua área…');
-    window.location.replace('cliente-area.html');
+    goAfterLogin();
   } catch (error) {
     showMessage(friendlyError(error), true);
     submitButton.disabled = false;

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10100f">
+  <title>Administração CorteCerto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="app-shell workspace-page">
+  <div class="demo-banner app-demo-banner" id="platform-banner">ÁREA RESTRITA DO CORTECERTO <span id="platform-message">Entre com sua conta de administrador.</span><a href="index.html">Sair</a></div>
+  <header class="workspace-header"><a class="brand" href="index.html"><span class="brand-mark">C</span><span>corte<span class="brand-light">certo</span></span></a><nav><span class="user-chip" id="platform-user">Aguardando acesso</span></nav></header>
+  <main class="workspace-main" id="platform-content" hidden>
+    <div class="workspace-heading"><div><span class="eyebrow">ADMINISTRAÇÃO DA PLATAFORMA</span><h1>Todas as barbearias</h1><p>Visão operacional do CorteCerto. Ações ficam restritas à equipe da plataforma.</p></div><button class="button button-outline" id="platform-signout" type="button">Sair</button></div>
+    <section class="workspace-stats" id="platform-stats"></section>
+    <section class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">TENANTS</span><h2>Barbearias cadastradas</h2></div></div><div id="platform-shops" class="compact-list"></div></section>
+    <section class="dashboard-panel platform-appointments"><div class="panel-heading"><div><span class="eyebrow">PEDIDOS</span><h2>Agendamentos recentes</h2></div></div><div id="platform-appointments" class="schedule-list"></div></section>
+  </main>
+  <section class="auth-layout" id="platform-login"><div class="auth-card"><span class="eyebrow">ACESSO INTERNO</span><h1>Administração do CorteCerto.</h1><p>Esta área não é o painel da barbearia. Só contas cadastradas como administradoras da plataforma podem entrar.</p><button class="button button-google" id="platform-google" type="button"><span class="google-g">G</span> Entrar com Google</button><div class="auth-divider"><span>ou entre com e-mail</span></div><form class="auth-form" id="platform-email-form"><label for="platform-email">E-mail</label><input id="platform-email" type="email" autocomplete="username" required><label for="platform-password">Senha</label><input id="platform-password" type="password" autocomplete="current-password" required><button class="button button-primary button-full" type="submit">Entrar</button></form><p class="auth-message" id="platform-auth-message" role="status" aria-live="polite" hidden></p><button class="text-link auth-mode" id="platform-signout-login" type="button" hidden>Usar outra conta</button><p class="auth-foot">A permissão é concedida pelo proprietário do projeto Firebase; não é possível criar uma conta administradora nesta tela.</p></div><aside class="auth-aside"><span class="eyebrow">CORTECERTO</span><h2>Uma visão<br>da plataforma.</h2><ul><li>Barbearias cadastradas</li><li>Estado de publicação</li><li>Pedidos recebidos</li></ul></aside></section>
+  <script type="module" src="js/platform-admin.js"></script>
+</body>
+</html>

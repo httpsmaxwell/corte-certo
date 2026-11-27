@@ -1,11 +1,21 @@
-(() => {
-  const KEY = 'cortecerto.demo.v1';
+import { auth, db } from './firebase.js';
+import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { collection, doc, getDoc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+const demoMode = new URLSearchParams(location.search).get('demo') === '1';
+const currentUser = await new Promise((resolve) => {
+  const unsubscribe = onAuthStateChanged(auth, (user) => { unsubscribe(); resolve(user); });
+});
+if (!currentUser && !demoMode) {
+  location.replace('admin-login.html?mode=signup');
+} else {
+  const KEY = demoMode ? 'cortecerto.demo.v1' : `cortecerto.owner.draft.${currentUser?.uid || 'unknown'}`;
   const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
   const write = (draft) => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...draft, version: 1, mode: 'local-demo', updatedAt: new Date().toISOString() }));
+      localStorage.setItem(KEY, JSON.stringify({ ...draft, version: 1, mode: demoMode ? 'local-demo' : 'owner-draft', updatedAt: new Date().toISOString() }));
       return true;
     } catch {
       const error = document.querySelector('#setup-error');
@@ -15,13 +25,28 @@
   };
   const slugify = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 45);
   const draft = read();
+  const editingShopId = new URLSearchParams(location.search).get('shopId');
+  let editingStatus = 'draft';
+  if (editingShopId && currentUser) {
+    try {
+      const shopSnapshot = await getDoc(doc(db, 'barbershops', editingShopId));
+      const profileSnapshot = shopSnapshot.exists() ? await getDoc(doc(db, 'publicSites', shopSnapshot.data().slug)) : null;
+      if (!shopSnapshot.exists() || !profileSnapshot?.exists()) throw new Error('Barbearia não encontrada.');
+      const profile = profileSnapshot.data();
+      editingStatus = profile.status;
+      draft.shop = { ...profile, barbers: (profile.barbers || []).map((barber) => barber.name) };
+      write(draft);
+    } catch {
+      window.location.replace('admin-login.html');
+    }
+  }
   const businessForm = document.querySelector('#business-form');
   const servicesForm = document.querySelector('#services-form');
   const appearanceForm = document.querySelector('#appearance-form');
 
   if (businessForm) {
     const shop = draft.shop || {};
-    for (const [id, value] of Object.entries({ 'shop-name': shop.name, description: shop.description, city: shop.city || 'Manaus', neighborhood: shop.neighborhood, address: shop.address, phone: shop.phone })) {
+    for (const [id, value] of Object.entries({ 'shop-name': shop.name, description: shop.description, city: shop.city || 'Manaus', neighborhood: shop.neighborhood, address: shop.address, phone: shop.phone, hours: shop.hours, barbers: Array.isArray(shop.barbers) ? shop.barbers.map((barber) => typeof barber === 'string' ? barber : barber.name).join('\n') : '' })) {
       const input = document.getElementById(id); if (input && value) input.value = value;
     }
     businessForm.addEventListener('submit', (event) => {
@@ -30,7 +55,8 @@
       const name = String(data.get('shopName') || '').trim();
       const city = String(data.get('city') || '').trim();
       if (slugify(name).length < 3 || !city) return;
-      draft.shop = { ...(draft.shop || {}), name, slug: slugify(name), description: String(data.get('description') || '').trim() || 'Atendimento próximo e cuidado em cada detalhe.', city, neighborhood: String(data.get('neighborhood') || '').trim(), location: `BARBEARIA · ${city.toLocaleUpperCase('pt-BR')}`, address: [String(data.get('address') || '').trim(), city].filter(Boolean).join(', '), phone: String(data.get('phone') || '').trim() };
+      const barbers = String(data.get('barbers') || '').split('\n').map((name) => name.trim()).filter(Boolean).slice(0, 20);
+      draft.shop = { ...(draft.shop || {}), name, slug: editingShopId ? draft.shop?.slug : slugify(name), description: String(data.get('description') || '').trim() || 'Atendimento próximo e cuidado em cada detalhe.', city, neighborhood: String(data.get('neighborhood') || '').trim(), location: `BARBEARIA · ${city.toLocaleUpperCase('pt-BR')}`, address: [String(data.get('address') || '').trim(), city].filter(Boolean).join(', '), phone: String(data.get('phone') || '').trim(), hours: String(data.get('hours') || '').trim() || 'Segunda a sábado · 09h às 19h', barbers };
       if (write(draft)) window.location.href = 'configurar-servicos.html';
     });
   }
@@ -79,11 +105,59 @@
     const selectedAccent = shop.accent || '#d1ff62';
     const radio = appearanceForm.querySelector(`input[name="accent"][value="${selectedAccent}"]`);
     if (radio) radio.checked = true;
-    appearanceForm.addEventListener('submit', (event) => {
+    appearanceForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const data = new FormData(appearanceForm);
       draft.shop = { ...shop, accent: String(data.get('accent') || '#d1ff62'), tagline: String(data.get('tagline') || '').trim() || 'Corte no capricho. Do seu jeito.' };
-      if (write(draft)) window.location.href = `site.html?demo=1&b=${encodeURIComponent(draft.shop.slug || 'minha-barbearia')}`;
+      if (!write(draft)) return;
+      if (demoMode) {
+        window.location.href = `site.html?demo=1&b=${encodeURIComponent(draft.shop.slug || 'minha-barbearia')}`;
+        return;
+      }
+      const button = appearanceForm.querySelector('[type="submit"]');
+      const error = document.querySelector('#setup-error');
+      button.disabled = true;
+      button.textContent = 'Salvando sua barbearia…';
+      error.hidden = true;
+      try {
+        const shopRef = editingShopId ? doc(db, 'barbershops', editingShopId) : doc(collection(db, 'barbershops'));
+        const siteRef = doc(db, 'publicSites', draft.shop.slug);
+        const memberRef = doc(db, 'barbershops', shopRef.id, 'members', currentUser.uid);
+        const services = (draft.shop.services || []).map((service) => ({ ...service, id: service.id || crypto.randomUUID() }));
+        const barbers = (draft.shop.barbers || []).map((name) => ({ id: crypto.randomUUID(), name }));
+        if (barbers.length === 0) barbers.push({ id: 'any', name: 'Sem preferência' });
+        const batch = writeBatch(db);
+        const profile = {
+          shopId: shopRef.id, slug: draft.shop.slug, status: editingShopId ? editingStatus : 'draft',
+          name: draft.shop.name, description: draft.shop.description, city: draft.shop.city,
+          neighborhood: draft.shop.neighborhood || '', address: draft.shop.address || '',
+          phone: draft.shop.phone || '', tagline: draft.shop.tagline, accent: draft.shop.accent,
+          hours: draft.shop.hours || 'Segunda a sábado · 09h às 19h', services,
+          serviceIds: services.map((service) => service.id), barbers,
+          barberIds: barbers.map((barber) => barber.id), updatedAt: serverTimestamp(),
+        };
+        if (editingShopId) {
+          batch.update(shopRef, { updatedAt: serverTimestamp() });
+          batch.update(siteRef, profile);
+        } else {
+          batch.set(shopRef, { ownerUid: currentUser.uid, slug: draft.shop.slug, status: 'draft', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          batch.set(memberRef, { role: 'owner', active: true, createdAt: serverTimestamp() });
+          batch.set(siteRef, profile);
+        }
+        await batch.commit();
+        window.location.href = editingShopId
+          ? `admin.html?shopId=${encodeURIComponent(editingShopId)}`
+          : `site.html?slug=${encodeURIComponent(draft.shop.slug)}&preview=1`;
+      } catch (saveError) {
+        button.disabled = false;
+        button.textContent = 'Ver meu site →';
+        error.textContent = saveError.code === 'permission-denied'
+          ? 'Não foi possível salvar. Publique as regras de firestore.rules ou escolha um link que ainda não esteja em uso.'
+          : saveError.code === 'already-exists'
+            ? 'Este link já está em uso. Volte e escolha outro nome para sua barbearia.'
+            : 'Não foi possível salvar a barbearia. Confira sua conexão e tente novamente.';
+        error.hidden = false;
+      }
     });
   }
-})();
+}
