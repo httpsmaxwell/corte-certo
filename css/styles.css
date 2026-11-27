@@ -267,3 +267,128 @@
   .time-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .portal-card { padding:20px; }
 }
+
+/* ===== Refinamento de UX, paleta, layout e responsividade (v2) ===== */
+:root{--bg:#0d0e0c;--surface:#171815;--surface-2:#1f201c;--line:#2f302a;--muted:#b6b5aa;--accent-soft:#d1ff6214;--paper:#f6f4ee;--paper-2:#fbfaf6;--paper-line:#dedbd0;--paper-muted:#686a5e;--radius:12px;--radius-lg:18px;--shadow:0 18px 50px #0006;--ease:cubic-bezier(.2,.7,.2,1)}
+html{-webkit-text-size-adjust:100%;color-scheme:dark}
+body{overflow-x:clip;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-size:16px}
+body.public-site{color-scheme:light}
+::selection{background:var(--accent);color:var(--ink)}
+img,svg,video{max-width:100%;height:auto}
+h1,h2,h3{text-wrap:balance}p{text-wrap:pretty;overflow-wrap:anywhere}
+.setup-page,.workspace-page,body.app-shell{background:var(--bg)}
+.setup-page,.workspace-page{background-image:radial-gradient(900px 420px at 80% -10%,#d1ff6210,transparent 70%)}
+body.app-shell{background-image:radial-gradient(1100px 560px at 85% -8%,#d1ff6214,transparent 65%),radial-gradient(700px 420px at -10% 40%,#ffffff07,transparent 70%);background-repeat:no-repeat}
+
+/* Navegação */
+.topbar{position:sticky;top:0;z-index:20;background:#0d0e0cd9;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+.topbar nav{font-size:14px;gap:26px}
+.topbar nav>a:not(.button){padding:10px 2px;position:relative}
+.topbar nav>a:not(.button):after{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .25s var(--ease)}
+.topbar nav>a:not(.button):hover:after{transform:scaleX(1)}
+
+/* Botões e alvos de toque */
+.button{min-height:46px;font-size:15px;border-radius:10px;transition:transform .18s var(--ease),background .18s,box-shadow .18s,border-color .18s}
+.button-small{min-height:40px;font-size:13px;padding:9px 16px}
+.button-primary{box-shadow:0 8px 24px #d1ff6224}
+.button-primary:hover{box-shadow:0 12px 30px #d1ff6238}
+.button-outline:hover{border-color:var(--accent);color:var(--accent)}
+.button:active{transform:translateY(0) scale(.98)}
+.text-link{font-size:14px;padding:12px 0}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+/* Tipografia: textos pequenos demais viram legíveis */
+.eyebrow{font-size:12px;letter-spacing:1.6px}
+.hero-copy>p{font-size:18px;color:var(--muted)}
+.proof,.footer,.footer span{font-size:13px}
+.section-heading>p{font-size:16px}
+.benefit p,.portal-card p,.price-card li,.form-heading p,.form-legal,.trial-note small{font-size:14.5px;line-height:1.65}
+.step-label{font-size:11px}
+.setup-form label span,.auth-form label{font-size:13px}
+.setup-intro,.auth-card>p:not(.auth-foot){font-size:15px}
+.demo-notice,.auth-message,.field-error,.demo-footnote,.preview-hint{font-size:13px;line-height:1.55}
+.status-pill{font-size:11px;padding:5px 10px}
+.workspace-header nav{font-size:14px}
+.appointment-info span,.appointment-time span,.schedule-person span,.compact-list small,.workspace-stats article>small{font-size:13px}
+.empty-state p{font-size:14px}
+
+/* Cartões e superfícies */
+.portal-card,.benefit,.price-card,.signup-card,.auth-card,.dashboard-panel,.workspace-stats article{border-radius:var(--radius-lg);transition:transform .25s var(--ease),border-color .25s,box-shadow .25s}
+.benefit,.workspace-stats article,.dashboard-panel{background:var(--surface);border:1px solid var(--line)}
+.portal-card{background:linear-gradient(180deg,var(--surface-2),var(--surface))}
+.portal-card:hover,.benefit:hover{transform:translateY(-4px);border-color:#d1ff6266;box-shadow:var(--shadow)}
+.portal-card>b{margin-top:auto;padding-top:18px;color:var(--accent)}
+.preview-site{box-shadow:0 40px 90px #000a,0 0 0 1px #ffffff0a}
+.float-card{backdrop-filter:blur(10px)}
+.pricing,.portals,.benefits{scroll-margin-top:90px}
+.hero h1{text-wrap:balance}
+
+/* Formulários */
+.setup-form input,.setup-form textarea,.auth-form input,.setup-form select{font-size:16px;border-color:#3b3c35;transition:border-color .18s,box-shadow .18s,background .18s}
+.auth-form input{height:48px}
+.setup-form input:hover,.auth-form input:hover,.setup-form textarea:hover{border-color:#5a5b52}
+.setup-form input:focus,.auth-form input:focus,.setup-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px #d1ff6222;outline:0}
+.color-choice,.time-option,.service-edit-row{min-height:48px;transition:border-color .18s,background .18s,transform .18s}
+.color-choice:has(input:checked){box-shadow:0 0 0 3px #d1ff6233}
+
+/* Site público (claro) */
+.public-site{background:var(--paper);line-height:1.65}
+.public-header{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.public-header nav a:not(.button){padding:10px 6px;font-size:14px}
+.public-hero{min-height:min(620px,78vh)}
+.public-hero h1{text-wrap:balance}
+.public-hero p{font-size:clamp(15px,1.4vw,18px)}
+.public-content{padding-block:clamp(56px,8vw,96px)}
+.service-list{gap:12px}
+.service-item{padding:20px 22px;background:var(--paper-2);border-color:var(--paper-line);border-radius:14px;transition:transform .22s var(--ease),box-shadow .22s,border-color .22s}
+.service-item:hover{transform:translateY(-2px);box-shadow:0 12px 28px #1b1c1714;border-color:#c9c6b8}
+.service-item h3{font-size:17px}
+.service-item p{color:var(--paper-muted);font-size:14px}
+.service-item strong{font-size:18px}
+.booking-card{padding:clamp(22px,3vw,34px);box-shadow:0 30px 70px #0005}
+.booking-card label,.booking-card legend{font-size:13px}
+.booking-card input,.booking-card select,.booking-card textarea{font-size:16px;min-height:48px}
+.time-options{gap:8px}
+.time-option{font-size:14px}
+.demo-banner{font-size:12px;flex-wrap:wrap;align-items:center}
+.public-footer{font-size:13px}
+.about-hours,.about-grid p{font-size:15px}
+
+/* Telas grandes */
+@media(min-width:1440px){.wrap{width:min(1280px,calc(100% - 96px))}.topbar{padding-inline:max(24px,calc((100vw - 1280px)/2))}.hero{min-height:700px}.hero h1{font-size:68px}}
+
+/* Notebook baixo (altura reduzida) */
+@media(max-height:760px) and (min-width:851px){.hero{min-height:560px;padding-block:44px 64px}}
+
+/* Tablet */
+@media(max-width:850px){.hero-copy>p{font-size:17px}.portal-grid{gap:12px}}
+
+/* Celular */
+@media(max-width:680px){
+  body{font-size:15.5px}
+  .topbar{height:62px}
+  .topbar nav .button{min-height:40px;font-size:13px;padding:8px 14px}
+  .hero-copy>p{font-size:16px}
+  .hero-actions .button{flex:1 1 100%}
+  .hero-actions .text-link{margin-inline:auto}
+  .button{min-height:50px;font-size:15px}
+  .button-small{min-height:42px}
+  .section-heading h2{font-size:clamp(28px,8vw,34px)}
+  .portal-card{padding:22px}
+  .proof{flex-wrap:wrap}
+  .setup-card,.auth-card,.signup-card,.booking-card{border-radius:16px}
+  .setup-actions{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,var(--surface) 28%);z-index:5}
+  .service-item{padding:16px;gap:12px}
+  .service-item h3{font-size:16px}
+  .public-hero{min-height:440px;padding-inline:20px}
+  .workspace-header nav{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .workspace-header nav::-webkit-scrollbar{display:none}
+  .appointment-row,.schedule-row{gap:12px}
+  .footer,.public-footer{padding-bottom:calc(17px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){body{font-size:15px}.hero h1{font-size:36px}.eyebrow{letter-spacing:1.2px}}
+
+/* Movimento e acessibilidade */
+@media(prefers-reduced-motion:reduce){.button:hover,.portal-card:hover,.benefit:hover,.service-item:hover{transform:none}}
+@media(prefers-contrast:more){:root{--muted:#d2d1c6;--line:#4a4b43}}
+@media print{.topbar,.demo-banner,.public-header{display:none!important}body{background:#fff;color:#000}}
