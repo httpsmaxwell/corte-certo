@@ -27,8 +27,10 @@
             <p id="shop-open-status" class="shop-status" role="status"></p>
             <h1 id="public-title"></h1>
             <p id="shop-location"></p>
-            <button id="shop-next-slot" class="shop-next-slot" type="button" hidden></button>
-            <button id="start-booking" class="shop-primary" type="button">Agendar horário <span aria-hidden="true">↗</span></button>
+            <div class="shop-hero-actions">
+              <button id="start-booking" class="shop-primary" type="button">Agendar horário</button>
+              <button id="shop-next-slot" class="shop-next-slot" type="button" hidden></button>
+            </div>
           </div>
         </header>
         <section class="shop-menu" aria-labelledby="services-title">
@@ -41,6 +43,7 @@
           <p id="booking-step"></p>
           <progress id="booking-progress" max="3" value="1" aria-label="Progresso do pedido"></progress>
           <h1 id="booking-title" tabindex="-1"></h1>
+          <p id="booking-context" class="booking-context" hidden></p>
         </header>
         <form id="booking-form">
           <section id="booking-services">
@@ -56,11 +59,16 @@
             <div id="time-options" class="shop-times" role="group" aria-label="Horários disponíveis"></div>
           </section>
           <section id="booking-contact" hidden>
-            <label>Nome<input id="customer-name" name="customerName" autocomplete="name" maxlength="80"></label>
-            <label>WhatsApp<input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="24" placeholder="(92) 99999-9999"></label>
-            <p class="booking-note">Seu nome e WhatsApp ficam salvos neste dispositivo para o próximo pedido.</p>
-            <dl id="review-summary" class="shop-summary"></dl>
-            <p class="booking-note">A barbearia precisa confirmar seu pedido. A vaga fica separada por até 15 minutos.</p>
+            <div class="booking-contact-fields">
+              <label>Nome<input id="customer-name" name="customerName" autocomplete="name" maxlength="80"></label>
+              <label>WhatsApp<input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="24" placeholder="(92) 99999-9999"></label>
+              <p class="booking-privacy">Seus dados ficam salvos neste dispositivo para o próximo pedido.</p>
+            </div>
+            <section class="booking-review-card" aria-labelledby="review-title">
+              <h2 id="review-title">Resumo do pedido</h2>
+              <dl id="review-summary" class="shop-summary"></dl>
+              <p class="booking-note">A vaga fica separada por até 15 minutos enquanto a barbearia avalia o pedido.</p>
+            </section>
           </section>
           <p id="booking-error" role="alert" hidden></p>
           <footer class="booking-actions">
@@ -80,8 +88,8 @@
       <div><h2>Funcionamento</h2><p id="hours-copy"></p></div>
       <div><h2>Como chegar</h2><p id="public-address"></p>
         <div class="shop-links">
-          <a id="map-link" hidden target="_blank" rel="noopener noreferrer">Abrir no Maps ↗</a>
-          <a id="shop-whatsapp" hidden target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
+          <a id="map-link" hidden target="_blank" rel="noopener noreferrer">Abrir no Maps</a>
+          <a id="shop-whatsapp" hidden target="_blank" rel="noopener noreferrer">WhatsApp</a>
         </div>
       </div>
     </footer>

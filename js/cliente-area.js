@@ -86,8 +86,16 @@ function renderRequest(snapshot) {
   return row;
 }
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+function renderStats(total, pending) {
+  stats.replaceChildren(...[['Pedidos',total],['Aguardando resposta',pending]].map(([label, count]) => {
+    const card = document.createElement('article');
+    const text = document.createElement('span');
+    const value = document.createElement('b');
+    text.textContent = label;
+    value.textContent = count;
+    card.append(text,value);
+    return card;
+  }));
 }
 
 function loadRequests(uid) {
@@ -99,12 +107,13 @@ function loadRequests(uid) {
       if ((timeA >= now) !== (timeB >= now)) return timeA >= now ? -1 : 1;
       return timeA >= now ? timeA - timeB : timeB - timeA;
     });
-    stats.innerHTML = `<article><span>Pedidos</span><b>${requests.length}</b><small>Em todas as barbearias</small></article><article><span>Aguardando resposta</span><b>${requests.filter((item) => requestState(item.data()) === 'pending').length}</b><small>Solicitações pendentes</small></article><article><span>Conta</span><b>Ativa</b><small>${escapeHtml(userChip.textContent)}</small></article>`;
+    renderStats(requests.length, requests.filter((item) => requestState(item.data()) === 'pending').length);
     if (!requests.length) renderEmpty('Você ainda não tem pedidos', 'Quando pedir um horário a uma barbearia, ele aparecerá aqui.');
     else appointments.replaceChildren(...requests.map(renderRequest));
     note.textContent = 'Acompanhe aqui quando a barbearia confirmar ou recusar seu pedido.';
   }, () => {
-    stats.innerHTML = '<article><span>Conta</span><b>Ativa</b><small>Login conectado</small></article>';
+    stats.replaceChildren();
+    note.textContent = '';
     renderEmpty('Não foi possível carregar seus pedidos', 'Confira a conexão ou tente novamente mais tarde.');
   });
 }
@@ -114,8 +123,8 @@ if (demo) {
   document.querySelector('#area-banner-title').textContent = 'ÁREA DO CLIENTE · DEMONSTRAÇÃO';
   document.querySelector('#area-banner-text').textContent = 'Dados de exemplo; nenhum pedido real foi consultado.';
   document.querySelector('#find-services-link').hidden = false;
-  stats.innerHTML = '<article><span>Pedidos de horário</span><b>1</b><small>Exemplo demonstrativo</small></article><article><span>Última barbearia</span><b>Norte Barber</b><small>Perfil de demonstração</small></article><article><span>Status da conta</span><b>Prévia</b><small>Modo de demonstração</small></article>';
-  const example = {service:'Corte clássico',shop:'Norte Barber',barber:'Rafael',date:'2026-12-12',time:'15:30'};
+  renderStats(1,1);
+  const example = {service:'Corte clássico',shop:'Estúdio Norte',date:'2026-12-12',time:'15:30'};
   note.textContent = 'Este cartão ilustra como um pedido poderá aparecer. Não corresponde a um registro salvo.';
   signOutLink.hidden = true;
   try {
@@ -123,7 +132,7 @@ if (demo) {
     if (request?.demo) Object.assign(example, request);
   } catch { /* Mantém o conteúdo de demonstração. */ }
   appointments.replaceChildren(renderRequest({ data: () => ({
-    serviceSnapshot: { name: example.service }, barberSnapshot: { name: example.barber },
+    serviceSnapshot: { name: example.service },
     shopName: example.shop, requestedDate: example.date, requestedTime: example.time, status: 'pending',
   }) }));
 } else {
@@ -140,6 +149,8 @@ if (demo) {
   onAuthStateChanged(auth, async (user) => {
     unsubscribeRequests?.();
     appointments.replaceChildren();
+    stats.replaceChildren();
+    note.textContent = 'Carregando pedidos…';
     if (!user) {
       location.replace('cliente-login.html?return=cliente-area');
       return;
@@ -151,6 +162,7 @@ if (demo) {
       }
     } catch {
       displayShell(user);
+      note.textContent = '';
       renderEmpty('Não foi possível conferir seu acesso', 'Atualize a página para tentar novamente.');
       return;
     }

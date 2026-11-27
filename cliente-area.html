@@ -5,13 +5,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/cliente-ux.css">
 </head>
-<body class="app-shell workspace-page">
+<body class="app-shell workspace-page customer-page">
   <div class="demo-banner app-demo-banner" id="area-banner" hidden><strong id="area-banner-title">ÁREA DO CLIENTE</strong><span id="area-banner-text"></span><a href="cliente-login.html" id="customer-sign-out" hidden>Sair</a></div>
   <header class="workspace-header" id="customer-header" hidden><a class="brand" href="index.html"><span class="brand-mark">C</span><span>corte<span class="brand-light">certo</span></span></a><nav><a class="active" href="cliente-area.html">Meus pedidos</a><a id="find-services-link" href="site.html?demo=1">Ver demonstração</a><span class="user-chip" id="area-user"></span></nav></header>
   <main class="workspace-main" id="customer-content" hidden>
     <div class="workspace-heading"><div><span class="eyebrow">ESPAÇO DO CLIENTE</span><h1>Meus pedidos</h1><p>Acompanhe os pedidos de horário enviados às barbearias.</p></div></div>
-    <section class="workspace-stats" id="customer-stats"></section>
-    <section class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">SEUS HORÁRIOS</span><h2>Pedidos de horário</h2></div></div><div id="customer-appointment"></div><p class="demo-caption" id="booking-demo-note"></p></section>
+    <section class="workspace-stats" id="customer-stats" aria-label="Resumo dos pedidos"></section>
+    <section class="dashboard-panel" aria-labelledby="customer-list-title"><div class="panel-heading"><h2 id="customer-list-title">Lista de pedidos</h2></div><div id="customer-appointment"></div><p class="demo-caption" id="booking-demo-note" role="status">Carregando pedidos…</p></section>
   </main>
   <script type="module" src="js/cliente-area.js"></script>
 </body>

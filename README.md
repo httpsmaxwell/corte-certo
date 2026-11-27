@@ -8,7 +8,7 @@ Produto independente para cada barbearia criar uma página própria, configurar 
 
 A agenda permite configurar serviços, duração, expediente, pausas e exceções. O cliente envia uma solicitação e a barbearia aprova ou recusa no painel. A disponibilidade considera a duração e a capacidade simultânea configurada.
 
-O teste é de **30 dias grátis**, sem cartão. O preço depois do teste está **a definir**. O projeto usa a arquitetura Netlify Free com Firebase Spark. A versão das regras ativa no Firebase ainda precisa ser comparada com `firestore.rules`.
+O teste é de **30 dias grátis**, sem cartão. O preço depois do teste está **a definir**. O projeto usa a arquitetura Netlify Free com Firebase Spark. Em 27/11/2026, a versão ativa das regras do Firestore padrão coincidiu byte a byte com `firestore.rules`.
 
 ## Áreas do sistema
 
@@ -19,7 +19,7 @@ O produto tem quatro interfaces principais:
 3. **Painel da barbearia:** `admin-login.html` é a entrada do dono; `admin.html` mostra apenas dados do tenant permitido. Convites e papéis separados para funcionários ainda não estão implementados.
 4. **Site e pedidos do cliente:** `/b/:slug` abre a vitrine da barbearia no Netlify. `site.html?slug=...` continua funcionando. Visitantes enviam pedidos sem cadastro. A área autenticada mostra os pedidos vinculados à conta do cliente.
 
-Os logins usam Firebase Authentication. As regras do Firestore limitam os dados por papel/tenant; publique-as conforme `FIREBASE.md` antes de usar dados reais.
+Os logins usam Firebase Authentication. As regras do Firestore limitam os dados por papel e barbearia. Consulte `FIREBASE.md` para conferir a versão ativa antes de uma nova publicação.
 
 Abra `index.html` por um servidor HTTP local, por exemplo:
 
@@ -29,7 +29,7 @@ python -m http.server 8000
 
 Depois acesse `http://localhost:8000/`.
 
-Use `site.html?demo=1` e `admin.html?demo=1` para conferir o fluxo visual com dados fictícios. A rota `/b/:slug` depende do redirecionamento configurado no Netlify.
+Use `site.html?demo=1`, `admin.html?demo=1` e `cliente-area.html?demo=1` para conferir o fluxo visual com dados fictícios. A rota `/b/:slug` depende do redirecionamento configurado no Netlify.
 
 ## Escopo inicial recomendado
 

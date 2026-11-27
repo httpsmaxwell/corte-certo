@@ -13,10 +13,45 @@
 
     <div class="workspace-heading"><div><span class="eyebrow">PAINEL DA BARBEARIA</span><h1 id="shop-heading">Sua operação</h1></div><a class="button button-outline" id="edit-shop-link" href="configurar-negocio.html">Editar meu site</a></div>
     <p class="owner-agenda-setup" id="shop-agenda-setup" hidden>Defina os horários para começar a receber pedidos. <a href="#shop-agenda-settings">Configurar agenda</a></p>
-    <section class="dashboard-panel" id="agenda"><div class="panel-heading"><div><h2>Pedidos de horário <span id="shop-pending-count" class="pending-count" hidden>0</span></h2></div></div><h3>Fila de aprovação</h3><div class="schedule-list" id="shop-appointments"></div><p class="demo-caption" id="shop-appointment-note" role="status"></p><details id="shop-history-panel" hidden><summary>Histórico de decisões</summary><div class="schedule-list" id="shop-history"></div><p id="shop-history-note" role="status"></p><button class="button button-outline" type="button" id="shop-history-more" hidden>Carregar mais</button></details></section>
-    <section class="dashboard-panel" id="shop-day-panel" hidden><h2>Agenda do dia</h2><label for="shop-day-date">Dia</label> <input id="shop-day-date" type="date"><p id="shop-day-status" role="status"></p><ul id="shop-day-slots" class="shop-day-slots"></ul></section>
-    <section class="dashboard-panel" id="shop-agenda-settings" hidden><h2>Horários</h2><p>Defina quando sua barbearia atende. Pausas ficam entre períodos.</p><form id="shop-agenda-form"><div id="shop-agenda-fields"></div><button type="submit" class="button button-primary" id="shop-agenda-save" disabled>Salvar horários</button><p id="shop-agenda-message" role="status"></p></form></section>
-    <section class="dashboard-panel" id="editar-servicos" hidden><h2>Serviços</h2><p>Configure o que aparece para seus clientes.</p><form id="shop-services-form"><div id="shop-services-fields"></div><button type="submit" class="button button-primary" id="shop-services-save" disabled>Salvar serviços</button><p id="shop-services-message" role="status"></p></form></section>
+    <section class="dashboard-panel owner-section" id="agenda" aria-labelledby="shop-requests-title">
+      <h2 id="shop-requests-title">Pedidos <span id="shop-pending-count" class="pending-count" hidden>0</span></h2>
+      <p id="shop-appointment-note" class="owner-description" role="status">Carregando pedidos…</p>
+      <div class="schedule-list" id="shop-appointments"></div>
+      <details id="shop-history-panel" hidden>
+        <summary>Histórico de decisões</summary>
+        <div class="schedule-list" id="shop-history"></div>
+        <p id="shop-history-note" role="status"></p>
+        <button class="button button-outline" type="button" id="shop-history-more" hidden>Carregar mais</button>
+      </details>
+    </section>
+    <section class="dashboard-panel owner-section" id="shop-day-panel" hidden aria-labelledby="shop-day-title">
+      <div class="owner-section-heading">
+        <h2 id="shop-day-title">Agenda de hoje</h2>
+        <a class="text-link" href="#shop-agenda-settings">Ajustar horários</a>
+      </div>
+      <div class="owner-date-tools">
+        <label class="owner-input" for="shop-day-date">Escolher data <input id="shop-day-date" type="date"></label>
+        <button type="button" class="button button-outline button-small" id="shop-day-today">Voltar para hoje</button>
+      </div>
+      <p id="shop-day-status" class="owner-description" role="status"></p>
+      <div id="shop-day-slots" class="owner-day-periods"></div>
+    </section>
+    <section class="dashboard-panel owner-section" id="shop-agenda-settings" hidden aria-labelledby="shop-hours-title">
+      <h2 id="shop-hours-title">Horários</h2>
+      <p class="owner-description">Ajuste seu expediente, pausas e folgas.</p>
+      <form id="shop-agenda-form">
+        <div id="shop-agenda-fields"></div>
+        <div class="owner-save"><button type="submit" class="button button-primary" id="shop-agenda-save" disabled>Salvar horários</button><p id="shop-agenda-message" role="status"></p></div>
+      </form>
+    </section>
+    <section class="dashboard-panel owner-section" id="editar-servicos" hidden aria-labelledby="shop-services-title">
+      <h2 id="shop-services-title">Serviços</h2>
+      <p class="owner-description">Organize os serviços, preços e durações da sua vitrine.</p>
+      <form id="shop-services-form">
+        <div id="shop-services-fields"></div>
+        <div class="owner-save"><button type="submit" class="button button-primary" id="shop-services-save" disabled>Salvar serviços</button><p id="shop-services-message" role="status"></p></div>
+      </form>
+    </section>
     <section class="owner-share-card first-steps" id="shop-share-banner">
       <div class="share-copy">
         <span class="share-tag share-first-step">Primeiros passos</span>

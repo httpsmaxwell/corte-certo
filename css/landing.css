@@ -9,13 +9,14 @@
 .landing h3 { font-size: 1.06rem; }
 .landing-intro, .landing-demo, .landing-how, .landing-faq { padding-block: clamp(2.4rem, 6vw, 5rem); }
 .landing main > section + section { border-top: 1px solid var(--line); }
-.landing-intro { display: grid; gap: 1.5rem; }
-.landing-lead { color: var(--muted); max-width: 34rem; margin: .8rem 0 1.3rem; }
+.landing-intro { display:grid; gap:1.5rem; padding-block:clamp(2.6rem,8vw,6rem); }
+.landing-intro h1 { max-width:18ch; text-wrap:balance; }
+.landing-lead { color:var(--muted); max-width:34rem; margin:.9rem 0 1.3rem; font-size:clamp(1rem,2vw,1.15rem); }
 .landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
 .landing-actions .button { min-height: 44px; text-align: center; }
 .landing-text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; font-size: .875rem; }
 .landing-text-link:hover { color: var(--text); }
-.landing-phone { width: min(100%, 17rem); padding: .45rem; border: 1px solid #62664f; border-radius: 1.3rem; background: #24261e; }
+.landing-phone { display:none; width:min(100%,17rem); padding:.45rem; border:1px solid #62664f; border-radius:1.3rem; background:#24261e; }
 .landing-phone-screen { display: grid; gap: .3rem; padding: .8rem .95rem; background: #11120f; border-radius: .89rem; }
 .landing-phone-screen span { font-size: .875rem; color: #d1d0c3; }
 .landing-phone-screen .landing-phone-state { color: var(--accent); }
@@ -38,6 +39,10 @@
 .landing-demo-status[data-state="approved"] { background: #d7efc6; color: #234018; }
 .demo-owner-actions { margin-top: .8rem; }
 .landing .button:disabled { opacity: .75; }
+.landing .brand,.landing .button { min-height:44px; }
+.landing .button:hover,.landing .button:active { transform:none; }
+.landing .button-primary { box-shadow:none; }
+.landing-demo-client #landing-demo-client-status { margin-bottom:0; }
 
 .steps-grid { list-style: none; display: grid; gap: .6rem; padding: 0; margin: 1rem 0 0; }
 .steps-grid li { display: flex; align-items: flex-start; gap: .65rem; padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--surface); }
@@ -51,7 +56,7 @@
 
 @media (min-width: 680px) {
   .landing-intro { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: center; }
-  .landing-phone { justify-self: center; }
+  .landing-phone { display:block; justify-self:center; }
   .landing-demo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

@@ -24,7 +24,7 @@
     <section class="landing-intro wrap" aria-labelledby="landing-title">
       <div>
         <h1 id="landing-title">Seus clientes agendam sozinhos. <em>Você só aprova.</em></h1>
-        <p class="landing-lead">Crie o site da sua barbearia e receba pedidos de horário pelo seu link.</p>
+        <p class="landing-lead">Divulgue o link da sua barbearia e receba pedidos de horário em um só lugar.</p>
         <div class="landing-actions">
           <a class="button button-primary" href="criar-site.html">Testar 30 dias grátis</a>
           <a class="landing-text-link" href="#demonstracao">Testar a demonstração</a>
@@ -40,6 +40,24 @@
       </div>
     </section>
 
+    <section class="landing-how wrap" id="como-funciona" aria-labelledby="steps-title">
+      <h2 id="steps-title">Do seu link à agenda</h2>
+      <ol class="steps-grid">
+        <li>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-9 3v4m-2-2h4"/></svg>
+          <div><h3>Cadastre sua barbearia</h3><p>Adicione seus serviços e horários.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.5-5.8L12 6m2 5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.5 5.8L12 18"/></svg>
+          <div><h3>Compartilhe seu link</h3><p>Envie pelo WhatsApp ou coloque na bio.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+          <div><h3>Decida cada pedido</h3><p>Aceite ou recuse os horários pelo painel.</p></div>
+        </li>
+      </ol>
+    </section>
+
     <section class="landing-demo wrap" id="demonstracao" aria-labelledby="demo-title">
       <div class="section-title-center">
         <h2 id="demo-title">Teste a agenda</h2>
@@ -53,9 +71,9 @@
           <form id="landing-demo-form">
             <label for="landing-demo-service">Serviço desejado</label>
             <select id="landing-demo-service">
-              <option>Corte degradê navalhado</option>
-              <option>Barboterapia com toalha quente</option>
-              <option>Combo corte + barba completa</option>
+              <option>Corte degradê</option>
+              <option>Barba</option>
+              <option>Corte + barba</option>
             </select>
             <label for="landing-demo-time">Horário preferido</label>
             <select id="landing-demo-time">
@@ -76,7 +94,7 @@
           <p id="landing-demo-empty">Nenhum pedido por enquanto.</p>
           <div id="landing-demo-request" hidden>
             <span class="demo-alert-badge">NOVO PEDIDO</span>
-            <strong class="demo-customer-name">Marcos Vinicius (Cliente)</strong>
+            <strong class="demo-customer-name">Cliente de exemplo</strong>
             <p id="landing-demo-details"></p>
             <p id="landing-demo-owner-status" class="landing-demo-status" role="status"></p>
             <div class="demo-owner-actions">
@@ -87,24 +105,6 @@
         </article>
       </div>
       <noscript><p>Ative o JavaScript para testar a demonstração interativa.</p></noscript>
-    </section>
-
-    <section class="landing-how wrap" id="como-funciona" aria-labelledby="steps-title">
-      <h2 id="steps-title">Como funciona</h2>
-      <ol class="steps-grid">
-        <li>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-9 3v4m-2-2h4"/></svg>
-          <div><h3>Cadastre sua barbearia</h3><p>Adicione seus serviços e horários.</p></div>
-        </li>
-        <li>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10 13a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.5-5.8L12 6m2 5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.5 5.8L12 18"/></svg>
-          <div><h3>Compartilhe seu link</h3><p>Envie pelo WhatsApp ou coloque na bio.</p></div>
-        </li>
-        <li>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-          <div><h3>Aceite com um toque</h3><p>Confirme os pedidos pela sua agenda.</p></div>
-        </li>
-      </ol>
     </section>
 
     <section class="landing-faq wrap" id="duvidas" aria-labelledby="faq-title">

@@ -20,7 +20,8 @@
 .shop-public a:not(.shop-primary) { color:var(--shop-text); text-decoration:underline; text-underline-offset:.2em; }
 .shop-top #map-link,.shop-footer a { display:inline-flex; align-items:center; min-height:44px; }
 .shop-public .shop-status:not(:empty) { width:fit-content; border:1px solid var(--shop-line); border-radius:2rem; padding:.3rem .7rem; color:var(--shop-text); margin:.5rem 0 .85rem; }
-.shop-public .shop-next-slot { min-height:44px; padding-inline:0; border:0; background:transparent; font-weight:700; text-decoration:underline; text-underline-offset:.2em; }
+.shop-public .shop-next-slot { display:grid; justify-items:start; row-gap:.2rem; min-height:52px; padding:.65rem .8rem; text-align:left; background:var(--shop-surface); }
+.shop-next-slot span { color:var(--shop-muted); font-size:.875rem; font-weight:500; }
 .shop-primary,.shop-secondary,.shop-public button {
   display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:.55rem .8rem;
   color:var(--shop-text); background:var(--shop-surface); border:1px solid var(--shop-line); border-radius:.55rem;
@@ -178,23 +179,25 @@
   mask-image:linear-gradient(150deg,transparent 37%,black 100%);
 }
 .shop-hero-content { width:min(100%,30rem); }
-.shop-public .shop-top h1 { font-size:clamp(2.2rem,8.5vw,4.6rem); letter-spacing:-.045em; line-height:1.03; margin:.65rem 0 .45rem; }
+.shop-public .shop-top h1 { font-size:clamp(2rem,7vw,3.75rem); letter-spacing:-.035em; line-height:1.08; margin:.65rem 0 .45rem; }
 .shop-public .shop-top .shop-status:not(:empty) {
   display:inline-flex; align-items:center; gap:.45rem; margin:0;
   font-size:.78rem; font-weight:700; background:var(--shop-surface);
 }
 .shop-status:not(:empty)::before { content:""; width:.45rem; height:.45rem; border-radius:50%; background:var(--shop-focus); }
 #shop-location:empty { display:none; }
-.shop-public #start-booking { gap:.8rem; width:100%; min-height:52px; margin-top:1.2rem; border-radius:.8rem; }
+.shop-hero-actions { display:flex; align-items:stretch; flex-wrap:wrap; gap:.55rem; margin-top:1.15rem; }
+.shop-public #start-booking { min-height:52px; border-radius:.8rem; }
+.shop-hero-actions button { flex:1 1 10rem; }
 .shop-menu { margin-top:clamp(1.55rem,5vw,2.5rem); }
 .shop-public .shop-service-pick {
-  display:grid; grid-template-columns:minmax(0,1fr) auto 1rem; gap:.65rem;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.65rem;
   padding:.7rem .25rem; min-height:62px; border-radius:0;
 }
 .shop-service-pick div { display:grid; gap:.15rem; overflow-wrap:anywhere; }
 .shop-service-pick > strong { white-space:nowrap; }
 .shop-public .shop-service-pick:hover { background:var(--shop-surface); }
-.shop-service-pick > span:last-child { font-size:1.25rem; text-align:right; }
+.shop-public .shop-service-pick:disabled { background:transparent; opacity:1; cursor:default; }
 .shop-footer { display:grid; gap:1.25rem; padding:1.2rem 0 0; margin-top:1.35rem; align-items:start; }
 .shop-public .shop-footer h2 { font-size:1rem; margin-bottom:.35rem; }
 .shop-links { display:flex; gap:.65rem; flex-wrap:wrap; }
@@ -212,10 +215,11 @@
 #booking-success :is(a,button) { width:100%; margin:.3rem 0; }
 @media(min-width:580px) {
   .shop-footer { grid-template-columns:1fr 1fr; }
-  .shop-public #start-booking { width:auto; min-width:14rem; }
+  .shop-public #start-booking { min-width:12rem; }
   #booking-success :is(a,button) { width:auto; margin-right:.35rem; }
 }
 @media(max-width:579px) {
+  .shop-hero-actions button { flex-basis:100%; }
   .booking-actions { position:sticky; bottom:0; z-index:2; margin-inline:-1rem; padding:1rem max(1rem,env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); background:color-mix(in srgb,var(--shop-bg) 94%,transparent); backdrop-filter:blur(12px); }
   #booking-form:has(#booking-contact input:focus) .booking-actions { position:static; }
 }
@@ -224,3 +228,17 @@
 .shop-loading span:nth-child(2) { width:70%; }.shop-loading span:nth-child(3) { width:48%; }
 @keyframes shop-loading { 50% { opacity:.55; } }
 @media(prefers-reduced-motion:reduce) { .shop-loading span { animation:none; } }
+.shop-public .booking-context { border-inline-start:2px solid var(--shop-focus); padding-inline-start:.65rem; font-size:.9375rem; }
+.shop-public .booking-privacy { font-size:.875rem; margin:0; }
+.booking-review-card { min-width:0; margin-top:1.3rem; padding:.9rem; border:1px solid var(--shop-line); border-radius:.85rem; }
+.shop-public .booking-review-card h2 { font-size:1.1rem; margin-bottom:.75rem; }
+.shop-public .booking-review-card .booking-note { margin-top:0; padding:.55rem 0 0; background:transparent; }
+.shop-days button { flex-basis:5rem; min-height:68px; }
+.shop-days small,.shop-days .shop-day-state { font-size:.8125rem; }
+.shop-public .shop-times h2 { font-size:.9375rem; }
+.shop-public #slot-whatsapp { margin-bottom:.65rem; }
+@media(min-width:800px) {
+  #booking-view:has(#booking-contact:not([hidden])) { width:min(100%,46rem); }
+  #booking-contact:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:1.25rem; align-items:start; }
+  .booking-review-card { margin-top:0; }
+}

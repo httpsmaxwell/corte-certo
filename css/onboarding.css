@@ -1,5 +1,6 @@
 .onboarding-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.9rem max(1.1rem,calc((100vw - 72rem)/2)); }
 .onboarding-top span { color:var(--muted); font-size:.9rem; white-space:nowrap; }
+.onboarding-top .brand { min-height:44px; }
 .onboarding progress { display:block; width:100%; height:4px; border:0; accent-color:var(--accent); }
 .onboarding-layout { width:min(100% - 2.25rem,72rem); margin:1rem auto 3rem; display:grid; gap:2rem; }
 .onboarding h1 { font:800 clamp(1.8rem,4vw,2.85rem)/1.14 var(--display); letter-spacing:-.01em; margin:1rem 0 .45rem; }
@@ -17,6 +18,8 @@
 .onboarding .inline { display:flex; flex-wrap:wrap; gap:.35rem; }
 .onboarding .onboarding-actions { display:flex; align-items:center; justify-content:space-between; gap:.7rem; margin-top:1.5rem; border-top:1px solid var(--line); padding-top:1rem; }
 .onboarding-back,.onboarding-actions a,.onboarding .text-control { background:none; color:var(--text); border:0; padding:.5rem .1rem; min-height:44px; font-size:.95rem; text-decoration:underline; cursor:pointer; text-underline-offset:.2em; display:inline-flex; align-items:center; }
+.onboarding-actions :is(a,button) { min-width:44px; }
+.onboarding .button:hover,.onboarding .button:active { transform:none; }
 .onboarding button:disabled { opacity:.55; }
 .onboarding #step-error { color:#ffd2b3; }
 .onboarding #desktop-preview { display:none; }

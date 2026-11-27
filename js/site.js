@@ -23,6 +23,7 @@ let dayStates={};
 let chosenDay='';
 let chosenTime='';
 let availabilityVersion=0;
+let loadingSlots=false;
 let sending=false;
 let requestId=null;
 let firstSnapshot=true;
@@ -30,7 +31,7 @@ let quote=null;
 let slotTimer;
 let today=manausToday();
 const selected=new Set();
-const steps=['Escolha os serviços','Escolha dia e horário','Seus dados'];
+const steps=['Escolha os serviços','Escolha dia e horário','Seus dados e resumo'];
 const regions=['#booking-services','#booking-schedule','#booking-contact'];
 const next=$('#booking-next');
 const back=$('#booking-back');
@@ -104,11 +105,11 @@ function renderCatalog() {
     const row=node('li','',quick);
     const pick=button('',()=>start(service.id),row);
     pick.className='shop-service-pick';
+    pick.disabled=preview && shop.status!=='published';
     const details=node('div','',pick);
     node('strong',service.name,details);
     node('span',service.duration?service.duration+' min':'Duração a confirmar',details);
     node('strong',formatPrice(service.price),pick);
-    node('span','›',pick).setAttribute('aria-hidden','true');
     const label=node('label','',options);
     label.className='shop-service-choice';
     const input=node('input','',label);
@@ -155,7 +156,18 @@ function renderShop() {
   document.title=shop.name+' · CorteCerto';
   if(['classico','clean','urbano'].includes(shop.theme))document.body.dataset.theme=shop.theme;
   else delete document.body.dataset.theme;
-  if(/^#[a-f0-9]{6}$/i.test(shop.accent??''))document.body.style.setProperty('--shop-brand',shop.accent);
+  const style = document.body.style;
+  style.removeProperty('--shop-brand');
+  style.removeProperty('--shop-ink');
+  if (/^#[a-f0-9]{6}$/i.test(shop.accent??'')) {
+    const channels = [1,3,5].map((offset) => {
+      const value = parseInt(shop.accent.slice(offset,offset+2),16)/255;
+      return value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4;
+    });
+    const luminance = channels[0]*0.2126 + channels[1]*0.7152 + channels[2]*0.0722;
+    style.setProperty('--shop-brand',shop.accent);
+    style.setProperty('--shop-ink',luminance>=0.179 ? '#000' : '#fff');
+  }
   $('#public-title').textContent=shop.name;
   $('#shop-location').textContent=[shop.neighborhood,shop.city].filter(Boolean).join(' · ');
   $('#public-address').textContent=shop.address||shop.city||'';
@@ -173,11 +185,14 @@ function renderShop() {
 }
 function setNextSlot(nextSlot) {
   const target=$('#shop-next-slot');
-  target.hidden=!nextSlot;
-  if(!nextSlot)return;
+  const service=nextSlot && catalog().find((item)=>item.id===nextSlot.serviceId);
+  target.hidden=!service;
+  if(!service)return;
   const tomorrow=shiftDay(today,1);
   const label=nextSlot.date===today?'hoje':nextSlot.date===tomorrow?'amanhã':formatDate(nextSlot.date);
-  target.textContent='Próximo horário: '+label+', '+nextSlot.time;
+  target.replaceChildren();
+  node('strong','Próximo horário: '+label+', '+nextSlot.time,target);
+  node('span',service.name,target);
   target.onclick=()=>{
     start(nextSlot.serviceId);
     professional.value='any';
@@ -189,7 +204,10 @@ function setNextSlot(nextSlot) {
 }
 function openView(step,focus=true) {
   view=step;
-  if(step!==2)clearTimeout(slotTimer);
+  if(step!==2){
+    clearTimeout(slotTimer);
+    loadingSlots=false;
+  }
   error();
   $('#shop-front').hidden=step!==0;
   $('#booking-view').hidden=step===0;
@@ -198,10 +216,17 @@ function openView(step,focus=true) {
   $('#booking-success').hidden=step!==4;
   if(step===0)return;
   $('#booking-progress').hidden=step===4;
+  const context = $('#booking-context');
+  context.hidden=step!==2;
   if(step===4){$('#booking-title').focus();return;}
   $('#booking-step').textContent='Passo '+step+' de 3';
   $('#booking-progress').value=step;
   $('#booking-title').textContent=steps[step-1];
+  if(step===2) {
+    const services=currentServices();
+    const {duration,price}=totals(services);
+    context.textContent=[services.map((service)=>service.name).join(' + '),duration?duration+' min':'',formatPrice(price)].filter(Boolean).join(' · ');
+  }
   regions.forEach((selector,index)=>{$(selector).hidden=index!==step-1;});
   next.textContent=step===3?'Enviar pedido':'Continuar';
   next.disabled=step===1?!selected.size:step===2?!chosenTime:false;
@@ -222,14 +247,14 @@ function dayStrip(dates) {
     const label=formatDay(date);
     const item=button('',()=>{
       chosenDay=date;chosenTime='';requestId=null;
-      dayStrip(dates);renderTimes();
-      strip.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      for(const day of strip.querySelectorAll('button'))day.setAttribute('aria-pressed',String(day===item));
+      renderTimes();
     },strip);
     item.setAttribute('aria-pressed',String(chosenDay===date));
     item.disabled=!slots[date]?.length;
     const state=item.disabled?(dayStates[date]==='closed'?'Fechado':'Sem vagas'):'Disponível';
     item.setAttribute('aria-label',label+' · '+state);
-    node('small',label.split('.')[0].slice(0,3),item);
+    node('small',date===today?'Hoje':date===shiftDay(today,1)?'Amanhã':label.split('.')[0].slice(0,3),item);
     node('strong',formatDate(date).slice(0,5),item);
     if(item.disabled)node('small',state,item).className='shop-day-state';
   }
@@ -258,7 +283,7 @@ function renderTimes() {
     const pick=button(time,()=>{
       chosenTime=time;requestId=null;
       for(const item of list.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===pick));
-      next.disabled=false;
+      next.disabled=loadingSlots;
     },grid);
     pick.setAttribute('aria-pressed',String(chosenTime===time));
   }
@@ -271,6 +296,7 @@ async function loadSlots(week=0,append=false) {
   const dates=Array.from({length:7},(_,i)=>week+i).filter(i=>i<=90).map(i=>shiftDay(today,i));
   const status=$('#slot-message');
   const whatsapp=$('#slot-whatsapp');
+  loadingSlots=true;
   status.textContent='Buscando horários…';
   next.disabled=true;
   if(!append){$('#booking-days').replaceChildren();$('#time-options').replaceChildren();moreDays.hidden=true;}
@@ -280,6 +306,7 @@ async function loadSlots(week=0,append=false) {
     const response=demo ? {days:Object.fromEntries(dates.map(date=>[date,[{time:'09:00'},{time:'10:30'},{time:'14:00'}]])),dayStates:{},...totals()}
       : await availability({slug:shop.slug,serviceIds:[...selected],date:dates[0],dates,...(teamEnabled()?{barberId:professional.value}:{})});
     if(view!==2||generation!==availabilityVersion)return;
+    loadingSlots=false;
     const addedDays=append && week>lastWeek;
     lastWeek=append ? Math.max(lastWeek,week) : week;
     slots=append ? {...slots,...response.days} : response.days;
@@ -306,8 +333,16 @@ async function loadSlots(week=0,append=false) {
     $('#time-options').replaceChildren();
     button('Tentar novamente',()=>void loadSlots(week,append),$('#time-options'));
   } finally {
-    if(generation===availabilityVersion)moreDays.disabled=false;
+    if(generation===availabilityVersion){
+      loadingSlots=false;
+      moreDays.disabled=false;
+    }
   }
+}
+function reloadSelectedWeek() {
+  const offset=chosenDay ? (Date.parse(chosenDay)-Date.parse(today))/86400000 : 0;
+  const week=Math.max(0,Math.min(84,Math.floor(offset/7)*7));
+  return loadSlots(week,Object.keys(slots).length>0);
 }
 function readContact() {
   try {
@@ -354,8 +389,9 @@ async function send() {
     if(!demo)try{localStorage.setItem(contactKey,JSON.stringify({name:customerName,phone:customerPhone}));}catch{}
     $('#booking-step').textContent='';
     $('#booking-title').textContent='Pedido enviado';
-    $('#success-status').textContent=demo?'Demonstração: nenhum pedido foi gravado.':
-      result.status==='pending'?'Pedido enviado — aguardando confirmação da barbearia.':'Pedido já registrado. Fale com a barbearia.';
+    $('#success-status').textContent=result.status==='pending'
+      ? (demo?'Pedido simulado — aguardando confirmação da barbearia.':'Pedido enviado — aguardando confirmação da barbearia.')
+      : 'Pedido já registrado. Fale com a barbearia.';
     $('#success-hold').hidden=result.status!=='pending'||!(result.holdUntil>Date.now());
     summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
     const message=bookingMessage({shop:shop.name,customerName,customerPhone,services:services.map(s=>s.name).join(' + '),date,time});
@@ -366,7 +402,7 @@ async function send() {
       chosenTime='';
       requestId=null;
       openView(2);
-      await loadSlots();
+      await reloadSelectedWeek();
     }
     error(e.message||'Não foi possível enviar. Tente novamente.');
   } finally {
@@ -380,7 +416,7 @@ form.addEventListener('submit',event=>{
   event.preventDefault();
   if(sending)return;
   if(view===1&&selected.size){openView(2);void loadSlots();}
-  else if(view===2&&chosenTime)openView(3);
+  else if(view===2&&chosenTime&&!loadingSlots)openView(3);
   else if(view===3){
     if(!$('#customer-name').value.trim()||!whatsappNumber($('#customer-phone').value)){
       error('Informe seu nome e um WhatsApp válido com DDD.');return;
@@ -390,7 +426,7 @@ form.addEventListener('submit',event=>{
 });
 back.addEventListener('click',()=>{
   openView(view-1);
-  if(view===2)void loadSlots();
+  if(view===2)void reloadSelectedWeek();
 });
 $('#start-booking').addEventListener('click',()=>start());
 $('#return-front').addEventListener('click',()=>{selected.clear();renderCatalog();openView(0);$('#start-booking').focus();});
@@ -411,7 +447,7 @@ $('#publish-site').addEventListener('click',async()=>{
     publish.disabled=false;
   }
 });
-readContact();
+if(!demo)readContact();
 try {
   if(demo){
     shop={...demoProfile};
@@ -452,11 +488,12 @@ try {
         shop={...latest.data(),slug};
         if(!sending)renderShop();
         void refreshProfile();
-        if(view===2)void loadSlots();
+        if(view===2)void reloadSelectedWeek();
       },()=>{});
     }
   }
   renderShop();
+  if(demo)setNextSlot({date:shiftDay(today,1),time:'09:00',serviceId:catalog()[0]?.id});
   $('#site-loading').hidden=true;
   $('#site-load-error').hidden=true;
   $('#shop-main').hidden=false;
@@ -464,9 +501,11 @@ try {
   void refreshProfile();
   if(!demo&&!preview)document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){
-      today=manausToday();
+      const currentDay=manausToday();
+      const dayChanged=today!==currentDay;
+      today=currentDay;
       void refreshProfile();
-      if(view===2)void loadSlots();
+      if(view===2)void (dayChanged ? loadSlots() : reloadSelectedWeek());
     }
   });
 } catch(e) {

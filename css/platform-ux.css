@@ -63,3 +63,5 @@
   background: rgba(206, 237, 108, .08);
   transform: translateY(-1px);
 }
+.setup-page .topbar .brand,.setup-page :is(.preset-chip,.remove-service,.add-service) { min-height:44px; min-width:44px; }
+.setup-page .button:hover,.setup-page .button:active { transform:none; }

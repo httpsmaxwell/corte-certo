@@ -390,6 +390,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Movimento e acessibilidade */
 @media(prefers-reduced-motion:reduce){.button:hover,.portal-card:hover,.benefit:hover,.service-item:hover{transform:none}}
+
+.auth-page .topbar > a { display:inline-flex; align-items:center; min-height:44px; }
+.auth-page .topbar .setup-exit { text-align:right; max-width:45%; }
+.auth-page .auth-mode,.auth-page .auth-reset { min-height:44px; padding:.35rem .55rem; }
+.auth-page .button:hover,.auth-page .button:active { transform:none; }
 @media(prefers-contrast:more){:root{--muted:#d2d1c6;--line:#4a4b43}}
 @media print{.topbar,.demo-banner,.public-header{display:none!important}body{background:#fff;color:#000}}
 

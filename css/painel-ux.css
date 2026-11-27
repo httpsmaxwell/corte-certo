@@ -178,8 +178,6 @@
 .owner-special-day { display: grid; gap: .5rem; margin-bottom: .5rem !important; }
 .owner-special-day > .owner-input { max-width: 15rem; }
 .owner-special-day > .button { justify-self: start; }
-.owner-page #shop-agenda-save { margin-top: 1rem; }
-.owner-page #shop-agenda-message { min-height: 1.5rem; }
 .owner-page #editar-servicos { scroll-margin-top:1rem; }
 .owner-advanced { margin:.75rem 0; border:1px solid var(--line); border-radius:.75rem; padding:.25rem .75rem .75rem; }
 .owner-advanced summary { color:var(--muted); }
@@ -198,8 +196,9 @@
   .owner-page .request-actions { grid-column: 1 / -1; }
   .owner-page .workspace-header nav { gap: 0 .75rem; }
 }
-.shop-day-slots { display: grid; grid-template-columns: repeat(auto-fit,minmax(8rem,1fr)); list-style: none; gap: .5rem; padding: 0; }
-.shop-day-slots li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: .5rem; }
+.shop-day-slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr)); list-style:none; gap:.45rem; padding:0 0 .75rem; margin:0; }
+.shop-day-slots li { display:grid; padding:.45rem .6rem; border:1px solid var(--line); border-radius:.5rem; font-size:.875rem; }
+.shop-day-slots strong { font-variant-numeric:tabular-nums; }
 .shop-slot-free { color: #c5ec99; background: #263921; }
 .shop-slot-partial { color: #d0edff; background: #284451; }
 .shop-slot-occupied { color: #ffe3a5; background: #4d3620; }
@@ -207,4 +206,30 @@
 .owner-slot-action { flex: 1 1 100%; min-width: 0; }
 .owner-slot-action summary { min-height: 44px; padding-block: .5rem; cursor: pointer; }
 .owner-slot-action input, #shop-day-date { max-width: 100%; min-height: 44px; }
-.owner-durations > fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .5rem; }
+.owner-durations > fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; min-width:0; margin:0; padding:.8rem; border:1px solid var(--line); border-radius:.75rem; }
+.owner-durations > fieldset > :is(label:first-of-type,label:has(input[type="checkbox"]),button) { grid-column:1 / -1; }
+.owner-durations > fieldset > button { justify-self:start; }
+.owner-durations legend { max-width:100%; overflow-wrap:anywhere; padding-inline:.35rem; font-weight:700; }
+.owner-durations label:has(input[type="checkbox"]) { display:flex; flex-direction:row-reverse; align-items:center; justify-content:flex-end; gap:.6rem; min-height:44px; }
+.owner-durations input[type="checkbox"] { width:1.15rem; height:1.15rem; min-height:0; accent-color:var(--accent); }
+#shop-services-fields > button { margin-top:.75rem; }
+.owner-page .owner-section { min-width:0; padding:clamp(1rem,3.2vw,1.7rem); }
+.owner-page .owner-section h2 { margin:0; font:800 clamp(1.3rem,5vw,1.7rem)/1.2 var(--display); }
+.owner-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem 1rem; flex-wrap:wrap; }
+.owner-page .owner-description { color:var(--muted); margin:.35rem 0 .9rem; font-size:.925rem; }
+.owner-date-tools { display:flex; align-items:end; flex-wrap:wrap; gap:.55rem; margin:.5rem 0; }
+.owner-date-tools label { min-width:0; }
+.owner-day-periods details { border-top:1px solid var(--line); }
+.owner-day-periods summary { display:flex; align-items:center; justify-content:space-between; gap:.6rem; }
+.owner-day-periods summary span { font-size:.875rem; color:var(--muted); }
+.owner-day-periods summary strong::before { content:"+"; color:var(--accent); display:inline-block; width:1.25rem; }
+.owner-day-periods details[open] summary strong::before { content:"−"; }
+.owner-save { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem .85rem; margin-top:1rem; padding-top:1rem; border-top:1px solid var(--line); }
+.owner-save p { flex:1 1 13rem; min-height:1.5rem; margin:0; font-size:.875rem; }
+.owner-page .button:hover,.owner-page .button:active { transform:none; }
+.owner-page .workspace-header nav a { justify-content:center; }
+@media (max-width:540px) {
+  .owner-page .workspace-header nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; gap:.25rem; }
+  .owner-page .workspace-header nav a { background:var(--surface); border-radius:.5rem; padding:0 .2rem; }
+  .owner-page .owner-save button { width:100%; }
+}

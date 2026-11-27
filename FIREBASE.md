@@ -38,7 +38,7 @@ O arquivo `firebase.json` aponta para `firestore.rules` e `.firebaserc` selecion
 - O painel da plataforma tem acesso entre tenants e a dados pessoais de pedidos; mantenha o UID de administrador restrito e remova o documento `platformAdmins/{uid}` para revogar o acesso.
 - O painel da barbearia usa consultas separadas para pendentes e histórico. O histórico carrega 20 resultados por página.
 - Ainda não há convites de equipe, registro de auditoria do painel global, App Check ou limitação de abuso.
-- Há registro de publicação anterior. A equivalência entre o arquivo local e a versão ativa do Firebase ainda precisa ser confirmada no Console.
+- Em 27/11/2026, a versão ativa das regras no banco padrão de `corte-certo-d9b2e` coincidiu byte a byte com `firestore.rules` na leitura pela API de regras do Firebase. Confira novamente se houver alterações no arquivo ou no ambiente.
 
 ## Nova agenda com aprovação manual
 

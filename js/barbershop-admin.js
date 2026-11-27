@@ -155,6 +155,72 @@ function dateToday() {
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 }
 
+function setupDayPanel(readSlots) {
+  const date = document.querySelector('#shop-day-date');
+  const title = document.querySelector('#shop-day-title');
+  const status = document.querySelector('#shop-day-status');
+  const list = document.querySelector('#shop-day-slots');
+  const today = document.querySelector('#shop-day-today');
+  const labels = {free:'Livre', occupied:'Ocupado', blocked:'Bloqueado', partial:'Com vaga'};
+  let version = 0;
+  let renderedDate = '';
+  document.querySelector('#shop-day-panel').hidden = false;
+  document.querySelector('#shop-day-link').hidden = false;
+  date.value = dateToday();
+  async function refresh() {
+    const selection = date.value;
+    if (!selection) return;
+    const current = ++version;
+    const isToday = selection === dateToday();
+    const sameDate = renderedDate === selection;
+    title.textContent = isToday ? 'Agenda de hoje' : 'Agenda de ' + formatDate(selection);
+    today.disabled = isToday;
+    list.setAttribute('aria-busy', 'true');
+    if (!sameDate) list.replaceChildren();
+    status.textContent = 'Carregando agenda…';
+    try {
+      const slots = await readSlots(selection);
+      if (current !== version) return;
+      const opened = sameDate ? new Set([...list.querySelectorAll('details[open]')].map((item) => item.dataset.period)) : null;
+      const groups = new Map();
+      for (const slot of slots) {
+        const hour = Number(slot.time.slice(0, 2));
+        const period = hour < 12 ? 'Manhã' : hour < 18 ? 'Tarde' : 'Noite';
+        if (!groups.has(period)) groups.set(period, []);
+        groups.get(period).push(slot);
+      }
+      list.replaceChildren(...[...groups].map(([period, entries], index) => {
+        const group = document.createElement('details');
+        group.dataset.period = period;
+        group.open = opened ? opened.has(period) : index === 0;
+        const heading = document.createElement('summary');
+        heading.append(textNode('strong', period), textNode('span', entries.length + (entries.length === 1 ? ' horário' : ' horários')));
+        const rows = document.createElement('ul');
+        rows.className = 'shop-day-slots';
+        for (const entry of entries) {
+          const row = textNode('li', '', 'shop-slot-' + entry.status);
+          row.append(textNode('strong', entry.time), textNode('span', labels[entry.status] || 'Indisponível'));
+          rows.append(row);
+        }
+        group.append(heading, rows);
+        return group;
+      }));
+      renderedDate = selection;
+      status.textContent = slots.length ? 'Horários de início no fuso de Manaus.' : 'Sem expediente neste dia.';
+    } catch {
+      if (current !== version) return;
+      list.replaceChildren();
+      status.textContent = 'Não foi possível carregar a agenda.';
+      list.append(agendaButton('Tentar novamente', refresh));
+    } finally {
+      if (current === version) list.removeAttribute('aria-busy');
+    }
+  }
+  date.onchange = refresh;
+  today.onclick = () => { date.value = dateToday(); void refresh(); };
+  return refresh;
+}
+
 function slotActions(row, snapshot, decision) {
   const data = snapshot.data();
   const box = document.createElement('details');
@@ -275,19 +341,20 @@ async function configureAgenda(profile) {
   serviceFields.replaceChildren();
   document.querySelector('#editar-servicos').hidden = false;
   document.querySelector('#shop-services-link').hidden = false;
-  const durations = document.createElement('fieldset');
+  const durations = document.createElement('div');
   durations.className = 'owner-durations';
-  durations.append(textNode('legend', 'Serviços'));
   serviceFields.append(durations);
   const services = [];
   let editors = [];
   function addService({id=crypto.randomUUID(),name='',price=0,description='',active=true,duration=30}={}) {
     const row=document.createElement('fieldset');
-    row.append(textNode('legend',name || 'Novo serviço'));
+    const legend = textNode('legend',name || 'Novo serviço');
+    row.append(legend);
     durations.append(row);
     const nameInput=agendaInput(row,'Nome','text',name);
     nameInput.required=true;
     nameInput.maxLength=60;
+    nameInput.addEventListener('input', () => { legend.textContent = nameInput.value.trim() || 'Novo serviço'; });
     const priceInput=agendaInput(row,'Preço (R$)','number',price);
     Object.assign(priceInput,{min:'0',max:'9999',step:'0.01',required:true});
     const input = agendaInput(row, 'Duração (min)', 'number', agenda?.services?.find((entry) => entry.id === id)?.duration ?? duration);
@@ -424,7 +491,8 @@ async function configureAgenda(profile) {
       agendaButton('Bloquear horário',()=>addException(dateToday(),[],'block',true)),
       agendaButton('Folga em um dia',()=>addException('',[],'open',true)),
     );
-    group.append(quickActions,addExceptionButton);
+    group.querySelector('summary').after(quickActions);
+    group.append(addExceptionButton);
     for (const [date, periods] of Object.entries(previous?.exceptions || {})) addException(date, periods);
     return { id, name, assigned, weekly, exceptions, addChoice, removeChoice };
   });
@@ -551,8 +619,7 @@ async function loadShop() {
 
     const requestList = document.querySelector('#shop-appointments');
     requestList.replaceChildren();
-    if (!appointments.length) requestList.append(textNode('p', 'Ainda não há pedidos de horário.', 'empty-state'));
-    else appointments.forEach((appointment) => requestList.append(makeAppointmentRow(appointment, isOwner)));
+    appointments.forEach((appointment) => requestList.append(makeAppointmentRow(appointment, isOwner)));
     const counter = document.querySelector('#shop-pending-count');
     counter.textContent = pendingCount;
     counter.hidden = !pendingCount;
@@ -607,32 +674,7 @@ async function loadShop() {
     stopHistory();
   };
   if (isOwner) {
-    const panel=document.querySelector('#shop-day-panel');
-    const date=document.querySelector('#shop-day-date');
-    const status=document.querySelector('#shop-day-status');
-    const slots=document.querySelector('#shop-day-slots');
-    let version=0;
-    panel.hidden=false;
-    document.querySelector('#shop-day-link').hidden=false;
-    date.value=dateToday();
-    refreshDay=async()=>{
-      if(!date.value)return;
-      const current=++version;
-      status.textContent='Carregando agenda…';
-      try {
-        const response=await getAgenda({shopId,date:date.value});
-        if(current!==version)return;
-        const labels={free:'Livre',occupied:'Ocupado',blocked:'Bloqueado',partial:'Com vaga'};
-        slots.replaceChildren(...response.slots.map(({time,status})=>{
-          const item=textNode('li',time+' · '+labels[status],'shop-slot-'+status);
-          return item;
-        }));
-        status.textContent=response.slots.length?'':'Sem expediente neste dia.';
-      } catch(error){
-        if(current===version){slots.replaceChildren();status.textContent=error.message;}
-      }
-    };
-    date.addEventListener('change',refreshDay);
+    refreshDay = setupDayPanel(async (date) => (await getAgenda({shopId,date})).slots);
     void refreshDay();
     void configureAgenda(profile);
   }
@@ -663,15 +705,12 @@ if (demo) {
   const demoCount = document.querySelector('#shop-pending-count');
   demoCount.textContent = '2';
   demoCount.hidden = false;
-  document.querySelector('#shop-day-link').hidden = false;
-  document.querySelector('#shop-day-panel').hidden = false;
-  document.querySelector('#shop-day-date').value = dateToday();
-  document.querySelector('#shop-day-status').textContent = 'Exemplo de expediente e pedidos.';
-  document.querySelector('#shop-day-slots').replaceChildren(
-    textNode('li','09:30 · Ocupado','shop-slot-occupied'),
-    textNode('li','10:00 · Livre','shop-slot-free'),
-    textNode('li','10:30 · Ocupado','shop-slot-occupied'),
-  );
+  refreshDay = setupDayPanel(async (date) => date === dateToday() ? [
+    {time:'09:30',status:'occupied'}, {time:'10:00',status:'free'},
+    {time:'10:30',status:'occupied'}, {time:'14:00',status:'free'},
+    {time:'14:30',status:'blocked'},
+  ] : []);
+  void refreshDay();
   document.querySelector('#shop-share-banner').classList.remove('first-steps');
   document.querySelector('#shop-history').replaceChildren(example('João Silva', '09:30', 'Corte clássico', 'approved'));
   document.querySelector('#shop-appointment-note').textContent = 'Lista ilustrativa. Nenhuma ação é salva nesta demonstração.';
