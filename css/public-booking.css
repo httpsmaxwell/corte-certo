@@ -246,6 +246,7 @@
 .booking-steps [data-complete] { border-color:var(--shop-muted); }
 .booking-steps [aria-current="step"] { border-color:var(--shop-focus); color:var(--shop-text); }
 .booking-header h1 { font-size:clamp(1.7rem,6.25vw,2.65rem); }
+.shop-public #booking-title:focus { outline:none; }
 #booking-form > section,#booking-success { padding:clamp(.85rem,3.5vw,1.4rem); border:1px solid var(--shop-line); border-radius:.45rem; background:var(--shop-surface); }
 .shop-public #booking-success .shop-primary { text-decoration:none; }
 .shop-public #booking-demo-panel { justify-content:center; font-size:.95rem; }
@@ -267,6 +268,11 @@
 .shop-public:not([data-theme="clean"]):not([data-theme="urbano"]) .shop-days button { border-radius:.32rem; min-height:58px; }
 .shop-notice { margin-bottom:.35rem; }
 .shop-public .shop-notice strong { color:var(--shop-focus); }
+.shop-tour .shop-notice {
+  gap:.15rem .6rem; padding:.4rem .1rem; margin:0 0 .5rem;
+  border:0; border-bottom:1px solid var(--shop-line); border-radius:0;
+  color:var(--shop-muted); font-size:.875rem;
+}
 @media(max-width:579px) {
   .booking-actions { margin-inline:0; padding-inline:0; }
   .shop-summary div { grid-template-columns:minmax(4.5rem,.7fr) minmax(0,1.3fr); }

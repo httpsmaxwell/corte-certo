@@ -433,7 +433,7 @@ function showReceipt(result,services,date,time,amounts,address) {
     approved:demo?'A barbearia aceitou o pedido de demonstração.':'A barbearia aceitou o seu pedido.',
     declined:demo?'A barbearia recusou o pedido de demonstração.':'A barbearia recusou o pedido.',
   };
-  $('#booking-step').textContent=demo?'Demonstração':'Seu pedido';
+  $('#booking-step').textContent=tour?'':demo?'Demonstração':'Seu pedido';
   $('#booking-title').textContent=title;
   $('#success-status').textContent=message[status]||'Pedido já registrado. Fale com a barbearia.';
   $('#success-hold').hidden=status!=='pending'||!(result.holdUntil>Date.now());
@@ -454,6 +454,11 @@ form.addEventListener('submit',event=>{
   } else if(view===4)void send();
 });
 back.addEventListener('click',()=>{
+  if(view===1){
+    openView(0);
+    $('#start-booking').focus();
+    return;
+  }
   openView(view-1);
   if(view===2)void reloadSelectedWeek();
 });
@@ -488,9 +493,20 @@ try {
     }catch{}
     $('#demo-banner').hidden=false;
     $('#banner-title').textContent='Demonstração';
-    $('#banner-message').textContent=tour?'Use dados fictícios. Nenhum pedido é enviado à barbearia.':'Use dados fictícios. Nenhum pedido será salvo.';
+    $('#banner-message').textContent=tour?'Use dados fictícios.':'Use dados fictícios. Nenhum pedido será salvo.';
     $('#booking-privacy').textContent='Use dados fictícios. O WhatsApp não será salvo nesta demonstração.';
     $('#review-note').textContent='Ao enviar, o pedido ficará pendente no painel de demonstração.';
+    if(tour){
+      document.body.classList.add('shop-tour');
+      form.autocomplete='off';
+      for(const [selector,value] of [['#customer-name','Cliente de exemplo'],['#customer-phone','(92) 90000-0000']]){
+        const field=$(selector);
+        field.removeAttribute('name');
+        field.autocomplete='off';
+        field.value=value;
+      }
+      $('#booking-privacy').textContent='Dados fictícios preenchidos para você testar. O WhatsApp não é salvo.';
+    }
   } else {
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(slug??''))throw new Error('Link de barbearia inválido.');
     const [authSdk,firestoreSdk,firebaseApi,bookingApi]=await Promise.all([
@@ -544,7 +560,7 @@ try {
     if(receipt){
       const services=tourShop.services.filter((item)=>receipt.serviceIds.includes(item.id));
       showReceipt(receipt,services,receipt.date,receipt.time,totals(services),shop.address);
-    } else start();
+    }
   }
   void refreshProfile();
   if(!demo&&!preview)document.addEventListener('visibilitychange',()=>{
