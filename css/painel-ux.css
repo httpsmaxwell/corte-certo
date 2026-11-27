@@ -214,7 +214,7 @@
 .owner-durations input[type="checkbox"] { width:1.15rem; height:1.15rem; min-height:0; accent-color:var(--accent); }
 #shop-services-fields > button { margin-top:.75rem; }
 .owner-page .owner-section { min-width:0; padding:clamp(1rem,3.2vw,1.7rem); }
-.owner-page .owner-section h2 { margin:0; font:800 clamp(1.3rem,5vw,1.7rem)/1.2 var(--display); }
+.owner-page .owner-section h2 { margin:0; font:700 clamp(1.3rem,5vw,1.7rem)/1.2 Georgia,serif; }
 .owner-section-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem 1rem; flex-wrap:wrap; }
 .owner-page .owner-description { color:var(--muted); margin:.35rem 0 .9rem; font-size:.925rem; }
 .owner-date-tools { display:flex; align-items:end; flex-wrap:wrap; gap:.55rem; margin:.5rem 0; }
@@ -233,3 +233,16 @@
   .owner-page .workspace-header nav a { background:var(--surface); border-radius:.5rem; padding:0 .2rem; }
   .owner-page .owner-save button { width:100%; }
 }
+.workspace-page.owner-page {
+  --bg:#111e19; --surface:#1a2922; --line:#52665a; --text:#f4f0e6; --muted:#c0cfc3;
+  --accent:#dec18b; --accent-dark:#c9ae7e; --ink:#132019;
+  background:var(--bg);
+}
+.owner-page .workspace-header,.owner-page #shop-banner { background:#16261e; border-color:var(--line); }
+.owner-page .workspace-heading h1,.owner-page .owner-section h2 { font-family:Georgia,serif; }
+.owner-page .owner-section { border-radius:.65rem; }
+.owner-page .button-primary:not(.button-whatsapp) { background:#d8e6dc; box-shadow:none; }
+.owner-page .button-primary:not(.button-whatsapp):hover { background:#c4d8ca; }
+.owner-page .schedule-row:has(.owner-state-pending) { background:#1e3026; }
+.owner-page .schedule-person b { font-size:1rem; }
+.owner-tour-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }

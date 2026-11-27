@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d0c">
+  <meta name="theme-color" content="#111e19">
   <meta name="description" content="Crie o site da sua barbearia em Manaus e receba pedidos de horário pelo seu link. Teste 30 dias grátis.">
   <title>CorteCerto — Site e agendamento para barbearias em Manaus</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +11,6 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/landing.css">
-  <script src="js/app.js" defer></script>
 </head>
 <body class="landing">
   <header class="topbar">
@@ -29,20 +28,10 @@
         <p class="landing-lead">Compartilhe o link da sua barbearia e receba os pedidos de horário no painel.</p>
         <div class="landing-actions">
           <a class="button button-primary" href="criar-site.html">Testar 30 dias grátis</a>
-          <a class="button button-outline landing-demo-link" href="#demonstracao">Testar a demonstração</a>
+          <a class="button button-outline landing-demo-link" id="demonstracao" href="site.html?demo=1&amp;tour=1">Testar a demonstração</a>
         </div>
         <p class="landing-reassurance">Sem cartão de crédito <span aria-hidden="true">·</span> Sem app para o cliente</p>
       </div>
-      <aside class="landing-preview" aria-label="Exemplo da agenda da barbearia">
-        <div class="preview-heading">
-          <h2>Agenda do dia</h2>
-          <span>Exemplo</span>
-        </div>
-        <ul class="preview-orders">
-          <li><strong class="preview-time">15:00</strong><div><b>Lucas</b><span>Corte degradê</span></div><span class="demo-badge" data-state="pending">Pendente</span></li>
-          <li><strong class="preview-time">16:30</strong><div><b>Mateus</b><span>Barba</span></div><span class="demo-badge" data-state="confirmed">Confirmado</span></li>
-        </ul>
-      </aside>
     </section>
 
     <section class="landing-how wrap" id="como-funciona" aria-labelledby="steps-title">
@@ -61,49 +50,6 @@
           <div><h3>Decida cada pedido</h3><p>Aceite ou recuse os horários pelo painel.</p></div>
         </li>
       </ol>
-    </section>
-
-    <section class="landing-demo wrap" id="demonstracao" aria-labelledby="demo-title">
-      <div class="demo-heading">
-        <h2 id="demo-title">Teste a agenda</h2>
-        <p>Experimente com dados fictícios.</p>
-      </div>
-      <div class="demo-shell" id="landing-demo" hidden>
-        <div class="demo-tabs" role="tablist" aria-label="Visões da demonstração">
-          <button type="button" id="demo-tab-owner" role="tab" aria-controls="demo-owner" aria-selected="true">Painel do barbeiro</button>
-          <button type="button" id="demo-tab-client" role="tab" aria-controls="demo-client" aria-selected="false" tabindex="-1">Visão do cliente</button>
-        </div>
-        <div class="demo-panel demo-owner" id="demo-owner" role="tabpanel" aria-labelledby="demo-tab-owner" tabindex="0">
-          <div class="demo-panel-heading">
-            <h3>Agenda de amanhã</h3>
-            <span id="demo-order-count"></span>
-          </div>
-          <div class="demo-order-list" id="demo-orders" aria-label="Pedidos de exemplo"></div>
-          <button class="button demo-text-button" id="demo-simulate" type="button">+ Simular novo pedido de cliente</button>
-          <p class="demo-hint" id="demo-owner-full" hidden>Todos os horários do exemplo estão ocupados. Recuse um pedido pendente para liberar uma vaga.</p>
-        </div>
-        <div class="demo-panel demo-client" id="demo-client" role="tabpanel" aria-labelledby="demo-tab-client" tabindex="0" hidden>
-          <div class="demo-panel-heading">
-            <h3>Barbearia de exemplo</h3>
-          </div>
-          <form id="landing-demo-form" autocomplete="off">
-            <div class="demo-fields">
-              <label>Serviço <select id="landing-demo-service"><option>Corte degradê</option><option>Barba</option><option>Corte + barba</option></select></label>
-              <label>Horário para amanhã <select id="landing-demo-time" required></select></label>
-              <label>Nome <input id="landing-demo-name" value="Rafa" maxlength="60" required></label>
-              <label>WhatsApp <input id="landing-demo-phone" type="tel" inputmode="tel" value="(92) 90000-0000" maxlength="24" required></label>
-            </div>
-            <button class="button button-primary" id="demo-submit" type="submit">Pedir horário</button>
-          </form>
-          <p class="demo-hint" id="demo-client-full" hidden>Sem horários livres neste exemplo.</p>
-          <div id="demo-receipt" class="demo-receipt" hidden>
-            <p id="landing-demo-client-status"></p>
-            <button class="button button-outline" type="button" id="demo-see-owner">Ver no painel do barbeiro</button>
-          </div>
-        </div>
-        <p id="demo-announcement" class="landing-sr-only" role="status"></p>
-      </div>
-      <noscript><p>Ative o JavaScript para testar a demonstração interativa.</p></noscript>
     </section>
 
     <section class="landing-faq wrap" id="duvidas" aria-labelledby="faq-title">

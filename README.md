@@ -29,7 +29,7 @@ python -m http.server 8000
 
 Depois acesse `http://localhost:8000/`.
 
-Use `site.html?demo=1`, `admin.html?demo=1` e `cliente-area.html?demo=1` para conferir o fluxo visual com dados fictícios. A rota `/b/:slug` depende do redirecionamento configurado no Netlify.
+Na landing, use **Testar a demonstração** para percorrer o agendamento com dados fictícios e abrir o painel da barbearia com o pedido em mãos. A demonstração usa a mesma aba e não consulta o Firebase. A rota `/b/:slug` depende do redirecionamento configurado no Netlify.
 
 ## Escopo inicial recomendado
 
@@ -58,7 +58,7 @@ Use `site.html?demo=1`, `admin.html?demo=1` e `cliente-area.html?demo=1` para co
 - `cliente-login.html` e `cliente-area.html`: autenticação e área do cliente (agendamentos pendentes).
 - `admin-login.html` e `admin.html`: acesso e painel da barbearia.
 - `css/styles.css`: estilos responsivos.
-- `js/app.js`: navegação do protótipo e persistência local demonstrativa.
+- `js/booking-tour.js`: dados fictícios e passagem do pedido demonstrativo entre a vitrine e o painel na mesma aba.
 - `js/setup.js`: etapas do configurador e salvamento do rascunho no navegador.
 - `js/site.js`: renderização da prévia pública.
 - `js/firebase.js`, `js/cliente-login.js` e `js/cliente-area.js`: Firebase Authentication e sessão de cliente.

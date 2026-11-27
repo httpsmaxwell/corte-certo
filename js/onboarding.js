@@ -8,7 +8,7 @@ const $ = (selector) => document.querySelector(selector);
 const key = 'cortecerto.onboarding.v2';
 const weekdays = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const themes = {
-  classico: {name:'Escuro Clássico',accent:'#d1ff62',background:'#171914'},
+  classico: {name:'Escuro Clássico',accent:'#d8e6dc',background:'#111e19'},
   clean: {name:'Clean Minimalista',accent:'#b8da85',background:'#f6f4ed'},
   urbano: {name:'Urbano',accent:'#f1ad86',background:'#20202e'},
 };

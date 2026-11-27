@@ -1,12 +1,10 @@
-import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { doc,getDoc,onSnapshot,serverTimestamp,writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import {auth,db} from './firebase.js';
-import {availability,getBookingProfile,requestBooking} from './booking-api.js';
 import {formatPrice,formatDate,formatDay,manausToday,shiftDay,whatsappNumber,messageUrl,bookingMessage} from './booking-format.js';
+import {isBookingTour,tourShop,tourTimes,tourStartsOn,readTourOrder,saveTourOrder} from './booking-tour.js';
 
 const $=selector=>document.querySelector(selector);
 const params=new URLSearchParams(location.search);
 const demo=params.get('demo')==='1';
+const tour=isBookingTour(params);
 const preview=params.get('preview')==='1';
 const slug=params.get('slug') ?? location.pathname.match(/^\/b\/([a-zA-Z0-9_-]{1,100})\/?$/)?.[1];
 const contactKey='cortecerto.booking.contact';
@@ -16,6 +14,7 @@ const demoProfile={
   services:[{id:'corte',name:'Corte clássico',duration:30,price:45},{id:'barba',name:'Barba completa',duration:20,price:35}],
 };
 let shop;
+let auth,db,onAuthStateChanged,doc,getDoc,onSnapshot,serverTimestamp,writeBatch,availability,getBookingProfile,requestBooking;
 let view=0;
 let lastWeek=0;
 let slots={};
@@ -31,8 +30,9 @@ let quote=null;
 let slotTimer;
 let today=manausToday();
 const selected=new Set();
-const steps=['Escolha os serviços','Escolha dia e horário','Seus dados e resumo'];
-const regions=['#booking-services','#booking-schedule','#booking-contact'];
+const steps=['O que vamos fazer hoje?','Escolha a data e o horário','Como podemos falar com você?','Revise seu agendamento'];
+const regions=['#booking-services','#booking-schedule','#booking-contact','#booking-review'];
+const receiptStep=steps.length+1;
 const next=$('#booking-next');
 const back=$('#booking-back');
 const form=$('#booking-form');
@@ -159,7 +159,8 @@ function renderShop() {
   const style = document.body.style;
   style.removeProperty('--shop-brand');
   style.removeProperty('--shop-ink');
-  if (/^#[a-f0-9]{6}$/i.test(shop.accent??'')) {
+  const oldClassicAccent = (!shop.theme || shop.theme==='classico') && shop.accent?.toLowerCase()==='#d1ff62';
+  if (!oldClassicAccent && /^#[a-f0-9]{6}$/i.test(shop.accent??'')) {
     const channels = [1,3,5].map((offset) => {
       const value = parseInt(shop.accent.slice(offset,offset+2),16)/255;
       return value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4;
@@ -169,6 +170,8 @@ function renderShop() {
     style.setProperty('--shop-ink',luminance>=0.179 ? '#000' : '#fff');
   }
   $('#public-title').textContent=shop.name;
+  $('#booking-shop-name').textContent=shop.name;
+  $('#booking-shop-mark').textContent=shop.name?.trim().charAt(0).toLocaleUpperCase('pt-BR')||'C';
   $('#shop-location').textContent=[shop.neighborhood,shop.city].filter(Boolean).join(' · ');
   $('#public-address').textContent=shop.address||shop.city||'';
   exposeLink('#map-link',shop.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(shop.address):'');
@@ -212,15 +215,21 @@ function openView(step,focus=true) {
   $('#shop-front').hidden=step!==0;
   $('#booking-view').hidden=step===0;
   $('#shop-footer').hidden=step!==0;
-  form.hidden=step===4;
-  $('#booking-success').hidden=step!==4;
+  form.hidden=step===receiptStep;
+  $('#booking-success').hidden=step!==receiptStep;
   if(step===0)return;
-  $('#booking-progress').hidden=step===4;
+  $('#booking-progress').hidden=step===receiptStep;
+  $('#booking-steps').hidden=step===receiptStep;
   const context = $('#booking-context');
   context.hidden=step!==2;
-  if(step===4){$('#booking-title').focus();return;}
-  $('#booking-step').textContent='Passo '+step+' de 3';
+  if(step===receiptStep){$('#booking-title').focus();return;}
+  $('#booking-step').textContent='Passo '+step+' de '+steps.length;
   $('#booking-progress').value=step;
+  [...$('#booking-steps').children].forEach((item,index)=>{
+    item.toggleAttribute('data-complete',index<step-1);
+    if(index===step-1)item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  });
   $('#booking-title').textContent=steps[step-1];
   if(step===2) {
     const services=currentServices();
@@ -228,9 +237,12 @@ function openView(step,focus=true) {
     context.textContent=[services.map((service)=>service.name).join(' + '),duration?duration+' min':'',formatPrice(price)].filter(Boolean).join(' · ');
   }
   regions.forEach((selector,index)=>{$(selector).hidden=index!==step-1;});
-  next.textContent=step===3?'Enviar pedido':'Continuar';
+  next.textContent=step===4?'Enviar pedido':step===3?'Revisar pedido':'Continuar';
   next.disabled=step===1?!selected.size:step===2?!chosenTime:false;
-  if(step===3)summary($('#review-summary'),reviewDetails(currentServices(),chosenDay,chosenTime,quote??totals()));
+  if(step===4){
+    summary($('#review-summary'),reviewDetails(currentServices(),chosenDay,chosenTime,quote??totals()));
+    $('#review-contact').textContent=[$('#customer-name').value.trim(),$('#customer-phone').value.trim()].join(' · ');
+  }
   if(focus)$('#booking-title').focus();
 }
 function start(id) {
@@ -303,7 +315,9 @@ async function loadSlots(week=0,append=false) {
   whatsapp.hidden=true;
   moreDays.disabled=true;
   try {
-    const response=demo ? {days:Object.fromEntries(dates.map(date=>[date,[{time:'09:00'},{time:'10:30'},{time:'14:00'}]])),dayStates:{},...totals()}
+    const response=demo ? {days:Object.fromEntries(dates.map(date=>[date,
+      (tour ? tourTimes(date,totals().duration) : ['09:00','10:30','14:00']).map(time=>({time}))])),
+      dayStates:Object.fromEntries(dates.filter(date=>new Date(date+'T12:00:00Z').getUTCDay()===0).map(date=>[date,'closed'])),...totals()}
       : await availability({slug:shop.slug,serviceIds:[...selected],date:dates[0],dates,...(teamEnabled()?{barberId:professional.value}:{})});
     if(view!==2||generation!==availabilityVersion)return;
     loadingSlots=false;
@@ -384,19 +398,18 @@ async function send() {
   const address=shop.address;
   requestId??=crypto.randomUUID();
   try {
+    if(tour&&!saveTourOrder({customerName,serviceIds:[...selected],date,time,status:'pending'})){
+      error('O navegador bloqueou o armazenamento da sessão. Libere-o para testar a passagem ao painel.');
+      return;
+    }
     const result=demo?{status:'pending'}:await requestBooking({slug:shop.slug,serviceIds:[...selected],date,time,
       customerName,customerPhone,requestId,quote:amounts,...(teamEnabled()?{barberId:professional.value}:{})});
     if(!demo)try{localStorage.setItem(contactKey,JSON.stringify({name:customerName,phone:customerPhone}));}catch{}
-    $('#booking-step').textContent='';
-    $('#booking-title').textContent='Pedido enviado';
-    $('#success-status').textContent=result.status==='pending'
-      ? (demo?'Pedido simulado — aguardando confirmação da barbearia.':'Pedido enviado — aguardando confirmação da barbearia.')
-      : 'Pedido já registrado. Fale com a barbearia.';
-    $('#success-hold').hidden=result.status!=='pending'||!(result.holdUntil>Date.now());
-    summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
-    const message=bookingMessage({shop:shop.name,customerName,customerPhone,services:services.map(s=>s.name).join(' + '),date,time});
-    exposeLink('#booking-whatsapp',demo?'':messageUrl(getDestination(),message));
-    openView(4);
+    showReceipt(result,services,date,time,amounts,address);
+    if(!demo) {
+      const message=bookingMessage({shop:shop.name,customerName,customerPhone,services:services.map(s=>s.name).join(' + '),date,time});
+      exposeLink('#booking-whatsapp',messageUrl(getDestination(),message));
+    }
   } catch(e) {
     if(e.code==='failed-precondition'){
       chosenTime='';
@@ -409,8 +422,24 @@ async function send() {
     sending=false;
     back.disabled=false;
     next.disabled=view===2?!chosenTime:false;
-    next.textContent=view===3?'Enviar pedido':'Continuar';
+    next.textContent=view===4?'Enviar pedido':view===3?'Revisar pedido':'Continuar';
   }
+}
+function showReceipt(result,services,date,time,amounts,address) {
+  const {status}=result;
+  const title=status==='approved'?'Horário confirmado':status==='declined'?'Pedido recusado':'Pedido enviado';
+  const message={
+    pending:demo?'Pedido simulado. A barbearia ainda precisa aprovar.':'Aguardando confirmação da barbearia.',
+    approved:demo?'A barbearia aceitou o pedido de demonstração.':'A barbearia aceitou o seu pedido.',
+    declined:demo?'A barbearia recusou o pedido de demonstração.':'A barbearia recusou o pedido.',
+  };
+  $('#booking-step').textContent=demo?'Demonstração':'Seu pedido';
+  $('#booking-title').textContent=title;
+  $('#success-status').textContent=message[status]||'Pedido já registrado. Fale com a barbearia.';
+  $('#success-hold').hidden=status!=='pending'||!(result.holdUntil>Date.now());
+  summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
+  $('#booking-demo-panel').hidden=!tour;
+  openView(receiptStep);
 }
 form.addEventListener('submit',event=>{
   event.preventDefault();
@@ -421,20 +450,21 @@ form.addEventListener('submit',event=>{
     if(!$('#customer-name').value.trim()||!whatsappNumber($('#customer-phone').value)){
       error('Informe seu nome e um WhatsApp válido com DDD.');return;
     }
-    void send();
-  }
+    openView(4);
+  } else if(view===4)void send();
 });
 back.addEventListener('click',()=>{
   openView(view-1);
   if(view===2)void reloadSelectedWeek();
 });
 $('#start-booking').addEventListener('click',()=>start());
+$('#review-edit-contact').addEventListener('click',()=>openView(3));
 $('#return-front').addEventListener('click',()=>{selected.clear();renderCatalog();openView(0);$('#start-booking').focus();});
 moreDays.addEventListener('click',()=>void loadSlots(lastWeek+7,true));
 professional.addEventListener('change',()=>{chosenTime='';requestId=null;void loadSlots();});
 for(const selector of ['#customer-name','#customer-phone'])$(selector).addEventListener('input',()=>{requestId=null;});
 $('#publish-site').addEventListener('click',async()=>{
-  if(!shop?.shopId||!auth.currentUser)return;
+  if(demo||!shop?.shopId||!auth?.currentUser)return;
   const publish=$('#publish-site');
   publish.disabled=true;
   try{
@@ -450,17 +480,28 @@ $('#publish-site').addEventListener('click',async()=>{
 if(!demo)readContact();
 try {
   if(demo){
-    shop={...demoProfile};
-    if(params.has('b'))try {
+    shop=tour?{...tourShop}:{...demoProfile};
+    if(!tour&&params.has('b'))try {
       const draft=JSON.parse(localStorage.getItem('cortecerto.demo.v1'))?.shop;
       if(draft?.name)shop={...shop,...draft,slug:demoProfile.slug,
         services:(draft.services??shop.services).map((service,i)=>({...service,id:service.id||'demo-'+i,duration:service.duration||30}))};
     }catch{}
     $('#demo-banner').hidden=false;
     $('#banner-title').textContent='Demonstração';
-    $('#banner-message').textContent='Use dados fictícios. Nenhum pedido será salvo.';
+    $('#banner-message').textContent=tour?'Use dados fictícios. Nenhum pedido é enviado à barbearia.':'Use dados fictícios. Nenhum pedido será salvo.';
+    $('#booking-privacy').textContent='Use dados fictícios. O WhatsApp não será salvo nesta demonstração.';
+    $('#review-note').textContent='Ao enviar, o pedido ficará pendente no painel de demonstração.';
   } else {
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(slug??''))throw new Error('Link de barbearia inválido.');
+    const [authSdk,firestoreSdk,firebaseApi,bookingApi]=await Promise.all([
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'),
+      import('./firebase.js'), import('./booking-api.js'),
+    ]);
+    ({onAuthStateChanged}=authSdk);
+    ({doc,getDoc,onSnapshot,serverTimestamp,writeBatch}=firestoreSdk);
+    ({auth,db}=firebaseApi);
+    ({availability,getBookingProfile,requestBooking}=bookingApi);
     if(preview)await new Promise(resolve=>{const stop=onAuthStateChanged(auth,user=>{stop();resolve(user);});});
     const ref=doc(db,'publicSites',slug);
     const snapshot=await getDoc(ref);
@@ -493,11 +534,18 @@ try {
     }
   }
   renderShop();
-  if(demo)setNextSlot({date:shiftDay(today,1),time:'09:00',serviceId:catalog()[0]?.id});
+  if(demo)setNextSlot({date:tour?tourStartsOn():shiftDay(today,1),time:'09:00',serviceId:catalog()[0]?.id});
   $('#site-loading').hidden=true;
   $('#site-load-error').hidden=true;
   $('#shop-main').hidden=false;
   $('#shop-footer').hidden=false;
+  if(tour){
+    const receipt=params.has('pedido')&&readTourOrder();
+    if(receipt){
+      const services=tourShop.services.filter((item)=>receipt.serviceIds.includes(item.id));
+      showReceipt(receipt,services,receipt.date,receipt.time,totals(services),shop.address);
+    } else start();
+  }
   void refreshProfile();
   if(!demo&&!preview)document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){

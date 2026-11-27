@@ -27,7 +27,7 @@
 .onboarding dialog { margin:0; width:100%; max-width:none; height:100%; max-height:none; border:0; padding:1.1rem; background:var(--bg); color:var(--text); }
 .onboarding .preview-top { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
 .onboarding .preview-top h2,.onboarding .preview-card h2 { margin:0; }
-.onboarding .preview-card { --preview-bg:#171914; --preview-text:#f3f0e8; --preview-accent:#d1ff62; padding:1.1rem; border-radius:.9rem; border:1px solid #77786a; background:var(--preview-bg); color:var(--preview-text); overflow-wrap:anywhere; }
+.onboarding .preview-card { --preview-bg:#111e19; --preview-text:#f4f0e6; --preview-accent:#dec18b; padding:1.1rem; border-radius:.9rem; border:1px solid #77786a; background:var(--preview-bg); color:var(--preview-text); overflow-wrap:anywhere; }
 .onboarding .preview-card[data-theme=clean] { --preview-bg:#f6f4ed; --preview-text:#24271d; --preview-accent:#425b22; }
 .onboarding .preview-card[data-theme=urbano] { --preview-bg:#20202e; --preview-text:#fbf5ee; --preview-accent:#f1ad86; }
 .onboarding .preview-card .preview-action { color:var(--preview-accent); font-weight:700; }

@@ -40,8 +40,12 @@
       </section>
       <section id="booking-view" hidden aria-labelledby="booking-title">
         <header class="booking-header">
+          <div class="booking-brand"><span id="booking-shop-mark" aria-hidden="true"></span><p id="booking-shop-name"></p></div>
           <p id="booking-step"></p>
-          <progress id="booking-progress" max="3" value="1" aria-label="Progresso do pedido"></progress>
+          <progress id="booking-progress" class="shop-sr-only" max="4" value="1" aria-label="Progresso do pedido"></progress>
+          <ol id="booking-steps" class="booking-steps" aria-label="Etapas do agendamento">
+            <li>Serviços</li><li>Horário</li><li>Seus dados</li><li>Revisão</li>
+          </ol>
           <h1 id="booking-title" tabindex="-1"></h1>
           <p id="booking-context" class="booking-context" hidden></p>
         </header>
@@ -62,13 +66,18 @@
             <div class="booking-contact-fields">
               <label>Nome<input id="customer-name" name="customerName" autocomplete="name" maxlength="80"></label>
               <label>WhatsApp<input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="24" placeholder="(92) 99999-9999"></label>
-              <p class="booking-privacy">Seus dados ficam salvos neste dispositivo para o próximo pedido.</p>
+              <p class="booking-privacy" id="booking-privacy">Seus dados ficam salvos neste dispositivo para o próximo pedido.</p>
             </div>
-            <section class="booking-review-card" aria-labelledby="review-title">
-              <h2 id="review-title">Resumo do pedido</h2>
+          </section>
+          <section id="booking-review" hidden>
+            <section class="booking-review-card" aria-label="Resumo do pedido">
               <dl id="review-summary" class="shop-summary"></dl>
-              <p class="booking-note">A vaga fica separada por até 15 minutos enquanto a barbearia avalia o pedido.</p>
+              <p class="booking-note" id="review-note">A vaga fica separada por até 15 minutos enquanto a barbearia avalia o pedido.</p>
             </section>
+            <div class="booking-review-contact">
+              <div><h2>Seus dados</h2><p id="review-contact"></p></div>
+              <button id="review-edit-contact" class="shop-secondary" type="button">Editar dados</button>
+            </div>
           </section>
           <p id="booking-error" role="alert" hidden></p>
           <footer class="booking-actions">
@@ -79,6 +88,7 @@
         <section id="booking-success" hidden aria-labelledby="booking-title">
           <p id="success-status" role="status"></p><p id="success-hold" class="booking-note" hidden>A vaga fica separada por até 15 minutos enquanto a barbearia avalia seu pedido.</p>
           <dl id="success-summary" class="shop-summary"></dl>
+          <a id="booking-demo-panel" class="shop-primary" href="/admin.html?demo=1&amp;tour=1" hidden>Como o pedido aparece no painel da barbearia</a>
           <a id="booking-whatsapp" class="shop-primary" hidden target="_blank" rel="noopener noreferrer">Avisar pelo WhatsApp</a>
           <button id="return-front" class="shop-secondary" type="button">Voltar à vitrine</button>
         </section>

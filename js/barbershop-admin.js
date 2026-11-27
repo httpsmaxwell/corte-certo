@@ -1,12 +1,11 @@
-import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { decideBooking, getAgenda, saveAgenda } from './booking-api.js';
-import { auth, db } from './firebase.js';
-import { isPlatformAdmin } from './platform-access.js';
 import { formatDate, messageUrl } from './booking-format.js';
+import { isBookingTour, tourCustomerUrl, tourReceiptUrl, tourShop, tourTimes, readTourOrder, saveTourOrder } from './booking-tour.js';
 
 const params = new URLSearchParams(location.search);
 const demo = params.get('demo') === '1';
+const tour = isBookingTour(params);
+let onAuthStateChanged,signOut,collection,doc,getDoc,getDocs,limit,onSnapshot,orderBy,query,startAfter,where;
+let decideBooking,getAgenda,saveAgenda,auth,db,isPlatformAdmin;
 const shopId = params.get('shopId');
 const banner = document.querySelector('#shop-banner');
 const header = document.querySelector('#shop-header');
@@ -57,7 +56,7 @@ function approvalStatus(data) {
   return data.status;
 }
 
-function makeAppointmentRow(snapshot, isOwner) {
+function makeAppointmentRow(snapshot, isOwner, simulateDecision = null) {
   const data = snapshot.data();
   const row = document.createElement('article');
   row.className = 'schedule-row';
@@ -88,10 +87,10 @@ function makeAppointmentRow(snapshot, isOwner) {
     actions.className = 'request-actions';
     const contacted = textNode('button', 'Aprovar pedido', 'button button-primary button-small');
     contacted.type = 'button';
-    contacted.addEventListener('click', () => updateRequest(snapshot.id, 'approved', actions));
+    contacted.addEventListener('click', () => simulateDecision ? simulateDecision('approved') : updateRequest(snapshot.id, 'approved', actions));
     const decline = textNode('button', 'Recusar pedido', 'button button-outline button-small');
     decline.type = 'button';
-    decline.addEventListener('click', () => updateRequest(snapshot.id, 'declined', actions));
+    decline.addEventListener('click', () => simulateDecision ? simulateDecision('declined') : updateRequest(snapshot.id, 'declined', actions));
     if (data.bookingVersion === 1 && status === 'pending') actions.append(contacted);
     else if (status === 'pending') actions.append(textNode('span', 'Peça ao cliente que envie um novo pedido de horário.'));
     actions.append(decline);
@@ -102,7 +101,7 @@ function makeAppointmentRow(snapshot, isOwner) {
       actions.append(confirmSuggestion);
     }
     row.append(actions);
-    if(data.bookingVersion===1 && status==='pending') slotActions(row,snapshot,'suggest');
+    if(!simulateDecision&&data.bookingVersion===1&&status==='pending') slotActions(row,snapshot,'suggest');
   }
   if (['approved', 'declined'].includes(status) && isOwner) {
     const actions = document.createElement('div');
@@ -155,7 +154,7 @@ function dateToday() {
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Manaus',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 }
 
-function setupDayPanel(readSlots) {
+function setupDayPanel(readSlots, initialDate = dateToday()) {
   const date = document.querySelector('#shop-day-date');
   const title = document.querySelector('#shop-day-title');
   const status = document.querySelector('#shop-day-status');
@@ -166,7 +165,7 @@ function setupDayPanel(readSlots) {
   let renderedDate = '';
   document.querySelector('#shop-day-panel').hidden = false;
   document.querySelector('#shop-day-link').hidden = false;
-  date.value = dateToday();
+  date.value = initialDate;
   async function refresh() {
     const selection = date.value;
     if (!selection) return;
@@ -686,58 +685,126 @@ if (demo) {
   header.hidden = false;
   main.hidden = false;
   document.querySelector('#shop-banner-title').textContent = 'PAINEL ADMINISTRATIVO · DEMONSTRAÇÃO';
-  document.querySelector('#shop-banner-message').textContent = 'Agenda e números são dados fictícios; nenhuma ação será salva.';
-  document.querySelector('#shop-heading').textContent = 'Norte Barber';
-  document.querySelector('#shop-signout').href = 'admin-login.html';
-  document.querySelector('#shop-signout').textContent = 'Sair';
-  setupShareBanner(new URL('site.html?demo=1', location.href).href);
+  document.querySelector('#shop-banner-message').textContent = 'Agenda fictícia. Nenhum pedido real é alterado.';
+  document.querySelector('#shop-heading').textContent = tour ? tourShop.name : 'Norte Barber';
+  document.querySelector('#shop-signout').href = tour ? '/index.html' : 'admin-login.html';
+  document.querySelector('#shop-signout').textContent = tour ? 'Voltar ao CorteCerto' : 'Sair';
+  setupShareBanner(new URL(tour ? tourCustomerUrl : 'site.html?demo=1', location.href).href);
   document.querySelector('#edit-shop-link').href = 'configurar-negocio.html?demo=1';
-  void configureAgenda({ services: [{ id: 'corte', name: 'Corte clássico' }, { id: 'barba', name: 'Barba completa' }], barbers: [] });
+  void configureAgenda(tour?tourShop:{ services: [{ id: 'corte', name: 'Corte clássico' }, { id: 'barba', name: 'Barba completa' }], barbers: [] });
 
   const example = (customerName, requestedTime, service, status) => makeAppointmentRow({ data: () => ({
     customerName, requestedTime, status, serviceSnapshot: { name: service },
   }) }, false);
-  document.querySelector('#shop-appointments').replaceChildren(
-    example('Marcos Lima', '10:30', 'Barba completa', 'pending'),
-    example('Pedro Souza', '11:00', 'Corte + barba', 'pending'),
-  );
   document.querySelector('#shop-history-panel').hidden = false;
   const demoCount = document.querySelector('#shop-pending-count');
-  demoCount.textContent = '2';
-  demoCount.hidden = false;
-  refreshDay = setupDayPanel(async (date) => date === dateToday() ? [
-    {time:'09:30',status:'occupied'}, {time:'10:00',status:'free'},
-    {time:'10:30',status:'occupied'}, {time:'14:00',status:'free'},
-    {time:'14:30',status:'blocked'},
-  ] : []);
-  void refreshDay();
   document.querySelector('#shop-share-banner').classList.remove('first-steps');
-  document.querySelector('#shop-history').replaceChildren(example('João Silva', '09:30', 'Corte clássico', 'approved'));
-  document.querySelector('#shop-appointment-note').textContent = 'Lista ilustrativa. Nenhuma ação é salva nesta demonstração.';
-} else {
-  document.querySelector('#shop-signout').addEventListener('click', async (event) => {
-    event.preventDefault();
-    await signOut(auth);
-    location.replace('admin-login.html');
-  });
-  if (!shopId) {
-    location.replace('admin-login.html');
-  } else {
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        stopRequests?.();
-        location.replace(`admin-login.html?shopId=${encodeURIComponent(shopId)}`);
+  if(tour){
+    let order=readTourOrder();
+    const queue=document.querySelector('#shop-appointments');
+    const history=document.querySelector('#shop-history');
+    const historyPanel=document.querySelector('#shop-history-panel');
+    const note=document.querySelector('#shop-appointment-note');
+    const receipt=document.querySelector('#owner-tour-receipt');
+    document.querySelector('#owner-tour-actions').hidden=false;
+    const renderOrder=()=>{
+      const pending=order?.status==='pending';
+      demoCount.hidden=!pending;
+      demoCount.textContent=pending?'1':'0';
+      receipt.href=order?tourReceiptUrl:tourCustomerUrl;
+      receipt.textContent=order?'Ver resposta como cliente':'Simular um pedido como cliente';
+      receipt.hidden=false;
+      queue.replaceChildren();
+      history.replaceChildren();
+      if(!order){
+        note.textContent='Simule um agendamento na visão do cliente para ver o pedido aqui.';
         return;
       }
-      try {
-        if (await isPlatformAdmin(user)) location.replace('admin-cortecerto.html');
-        else await loadShop();
+      const snapshot={id:'tour',data:()=>({
+        status:order.status,bookingVersion:1,customerName:order.customerName,
+        requestedDate:order.date,requestedTime:order.time,
+        serviceSnapshot:{name:tourShop.services.filter(({id})=>order.serviceIds.includes(id)).map(({name})=>name).join(' + ')},
+      })};
+      const row=makeAppointmentRow(snapshot,pending,(status)=>{
+        const updated={...order,status};
+        if(!saveTourOrder(updated)){
+          note.textContent='Não foi possível salvar a resposta nesta aba.';
+          return;
+        }
+        order=updated;
+        renderOrder();
+        void refreshDay();
+        receipt.focus();
+      });
+      if(pending){
+        queue.append(row);
+        note.textContent='1 pedido de demonstração aguardando aprovação.';
+      } else {
+        history.append(row);
+        historyPanel.open=true;
+        note.textContent=order.status==='approved'?'Pedido de demonstração aprovado.':'Pedido de demonstração recusado.';
       }
-      catch (error) {
-        showError(error.code === 'permission-denied'
-          ? 'Não foi possível confirmar seu acesso a esta barbearia.'
-          : 'Não foi possível carregar a barbearia. Verifique o link e tente novamente.');
-      }
+    };
+    refreshDay=setupDayPanel(async (date)=>tourTimes(date,15).map((time)=>({
+      time,status:order?.date===date&&order.time===time&&order.status!=='declined'?'occupied':'free',
+    })),order?.date);
+    void refreshDay();
+    renderOrder();
+  } else {
+    document.querySelector('#shop-appointments').replaceChildren(
+      example('Marcos Lima', '10:30', 'Barba completa', 'pending'),
+      example('Pedro Souza', '11:00', 'Corte + barba', 'pending'),
+    );
+    demoCount.textContent = '2';
+    demoCount.hidden = false;
+    refreshDay = setupDayPanel(async (date) => date === dateToday() ? [
+      {time:'09:30',status:'occupied'}, {time:'10:00',status:'free'},
+      {time:'10:30',status:'occupied'}, {time:'14:00',status:'free'},
+      {time:'14:30',status:'blocked'},
+    ] : []);
+    void refreshDay();
+    document.querySelector('#shop-history').replaceChildren(example('João Silva', '09:30', 'Corte clássico', 'approved'));
+    document.querySelector('#shop-appointment-note').textContent = 'Lista ilustrativa. Nenhuma ação é salva nesta demonstração.';
+  }
+} else {
+  try {
+    const [authSdk,firestoreSdk,bookingApi,firebaseApi,platformAccess]=await Promise.all([
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js'),
+      import('./booking-api.js'),import('./firebase.js'),import('./platform-access.js'),
+    ]);
+    ({onAuthStateChanged,signOut}=authSdk);
+    ({collection,doc,getDoc,getDocs,limit,onSnapshot,orderBy,query,startAfter,where}=firestoreSdk);
+    ({decideBooking,getAgenda,saveAgenda}=bookingApi);
+    ({auth,db}=firebaseApi);
+    ({isPlatformAdmin}=platformAccess);
+  } catch {
+    showError('Não foi possível carregar o acesso. Confira a conexão e tente novamente.');
+  }
+  if (auth) {
+    document.querySelector('#shop-signout').addEventListener('click', async (event) => {
+      event.preventDefault();
+      await signOut(auth);
+      location.replace('admin-login.html');
     });
+    if (!shopId) {
+      location.replace('admin-login.html');
+    } else {
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          stopRequests?.();
+          location.replace(`admin-login.html?shopId=${encodeURIComponent(shopId)}`);
+          return;
+        }
+        try {
+          if (await isPlatformAdmin(user)) location.replace('admin-cortecerto.html');
+          else await loadShop();
+        } catch (error) {
+          showError(error.code === 'permission-denied'
+            ? 'Não foi possível confirmar seu acesso a esta barbearia.'
+            : 'Não foi possível carregar a barbearia. Verifique o link e tente novamente.');
+        }
+      });
+    }
   }
 }
