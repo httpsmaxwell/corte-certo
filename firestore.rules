@@ -164,5 +164,9 @@ service cloud.firestore {
           && getAfter(shopPath(resource.data.shopId)).data.status == request.resource.data.status);
       allow delete: if isPlatformAdmin();
     }
+    // Consultas collectionGroup('appointments') do painel global.
+    match /{path=**}/appointments/{appointmentId} {
+      allow get, list: if isPlatformAdmin();
+    }
   }
 }

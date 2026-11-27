@@ -64,3 +64,5 @@ Depois acesse `http://localhost:8000/`.
 - `js/platform-admin.js` e `js/barbershop-admin.js`: leitura segregada da plataforma e da barbearia.
 - `js/barbershop-login.js`: login/cadastro de dono e acesso ao painel do tenant.
 - `firestore.rules`, `firebase.json`, `.firebaserc` e `FIREBASE.md`: isolamento inicial, alvo Firebase e instruções de ativação.
+
+A consulta global por `collectionGroup('appointments')` no painel da plataforma é permitida apenas para contas presentes em `platformAdmins/{uid}` com `active: true`.
