@@ -13,6 +13,7 @@ import {
   where,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
+import { isPlatformAdmin } from './platform-access.js';
 
 const form = document.querySelector('#admin-login');
 const email = document.querySelector('#admin-email');
@@ -51,8 +52,12 @@ function updateMode() {
 async function openOwnerDestination(user) {
   if (routing) return;
   routing = true;
-  show('Conferindo o acesso da barbearia…');
+  show('Conferindo o acesso da sua conta…');
   try {
+    if (await isPlatformAdmin(user)) {
+      location.replace('admin-cortecerto.html');
+      return;
+    }
     if (shopId) {
       const { doc, getDoc } = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js');
       const membership = await getDoc(doc(db, 'barbershops', shopId, 'members', user.uid));
@@ -105,6 +110,10 @@ form.addEventListener('submit', async (event) => {
     await openOwnerDestination(credential.user);
   } catch (error) {
     submit.disabled = false;
+    if (creating && error.code === 'auth/email-already-in-use') {
+      creating = false;
+      updateMode();
+    }
     show(errorText(error), true);
   }
 });

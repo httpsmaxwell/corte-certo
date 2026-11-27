@@ -2,6 +2,7 @@ import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, startAfter, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { decideBooking, getAgenda, saveAgenda } from './booking-api.js';
 import { auth, db } from './firebase.js';
+import { isPlatformAdmin } from './platform-access.js';
 
 const params = new URLSearchParams(location.search);
 const demo = params.get('demo') === '1';
@@ -451,7 +452,10 @@ if (demo) {
         location.replace(`admin-login.html?shopId=${encodeURIComponent(shopId)}`);
         return;
       }
-      try { await loadShop(); }
+      try {
+        if (await isPlatformAdmin(user)) location.replace('admin-cortecerto.html');
+        else await loadShop();
+      }
       catch (error) {
         showError(error.code === 'permission-denied'
           ? 'O Firestore ainda não recebeu as regras de acesso do CorteCerto.'

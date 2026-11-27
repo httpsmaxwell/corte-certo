@@ -8,6 +8,7 @@ import {
   signInWithRedirect,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { auth } from './firebase.js';
+import { isPlatformAdmin } from './platform-access.js';
 
 const form = document.querySelector('#customer-login');
 const emailInput = document.querySelector('#customer-email');
@@ -36,10 +37,18 @@ function destinationAfterLogin() {
   return 'cliente-area.html';
 }
 
-function goAfterLogin() {
+async function goAfterLogin(user = auth.currentUser) {
   if (navigating) return;
   navigating = true;
-  window.location.replace(destinationAfterLogin());
+  try {
+    const admin = await isPlatformAdmin(user);
+    window.location.replace(admin ? 'admin-cortecerto.html' : destinationAfterLogin());
+  } catch {
+    navigating = false;
+    submitButton.disabled = false;
+    googleButton.disabled = false;
+    showMessage('Não foi possível conferir o acesso. Tente novamente.', true);
+  }
 }
 
 function showMessage(text, isError = false) {

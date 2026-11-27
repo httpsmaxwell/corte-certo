@@ -1,6 +1,7 @@
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { collectionGroup, onSnapshot, query, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
+import { isPlatformAdmin } from './platform-access.js';
 
 const demo = new URLSearchParams(location.search).get('demo') === '1';
 const banner = document.querySelector('#area-banner');
@@ -123,13 +124,24 @@ if (demo) {
     location.replace('cliente-login.html');
   });
   let unsubscribeRequests;
-  onAuthStateChanged(auth, (user) => {
+  onAuthStateChanged(auth, async (user) => {
     unsubscribeRequests?.();
     appointments.replaceChildren();
     if (!user) {
       location.replace('cliente-login.html?return=cliente-area');
       return;
     }
+    try {
+      if (await isPlatformAdmin(user)) {
+        location.replace('admin-cortecerto.html');
+        return;
+      }
+    } catch {
+      displayShell(user);
+      renderEmpty('Não foi possível conferir seu acesso', 'Atualize a página para tentar novamente.');
+      return;
+    }
+    if (auth.currentUser?.uid !== user.uid) return;
     displayShell(user);
     unsubscribeRequests = loadRequests(user.uid);
   });

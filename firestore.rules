@@ -44,6 +44,7 @@ service cloud.firestore {
         || isShopMember(shopId);
 
       allow create: if signedIn()
+        && !isPlatformAdmin()
         && request.resource.data.keys().hasOnly(['ownerUid', 'slug', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.slug is string
@@ -97,6 +98,7 @@ service cloud.firestore {
       allow list: if isPlatformAdmin();
 
       allow create: if signedIn()
+        && !isPlatformAdmin()
         && request.resource.data.keys().hasOnly([
           'shopId', 'slug', 'status', 'name', 'description', 'city', 'neighborhood',
           'address', 'phone', 'tagline', 'accent', 'hours', 'services', 'serviceIds',

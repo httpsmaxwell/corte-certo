@@ -1,4 +1,5 @@
 import { auth, db } from './firebase.js';
+import { isPlatformAdmin } from './platform-access.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { collection, doc, getDoc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
@@ -6,7 +7,22 @@ const demoMode = new URLSearchParams(location.search).get('demo') === '1';
 const currentUser = await new Promise((resolve) => {
   const unsubscribe = onAuthStateChanged(auth, (user) => { unsubscribe(); resolve(user); });
 });
-if (!currentUser && !demoMode) {
+let platformAdmin = false;
+let accessUnavailable = false;
+if (currentUser && !demoMode) {
+  try { platformAdmin = await isPlatformAdmin(currentUser); }
+  catch { accessUnavailable = true; }
+}
+if (platformAdmin) {
+  location.replace('admin-cortecerto.html');
+} else if (accessUnavailable) {
+  const form = document.querySelector('main form');
+  for (const field of form.elements) field.disabled = true;
+  const error = document.createElement('p');
+  error.setAttribute('role', 'alert');
+  error.textContent = 'Não foi possível conferir o acesso. Atualize a página para tentar novamente.';
+  form.before(error);
+} else if (!currentUser && !demoMode) {
   location.replace('admin-login.html?mode=signup');
 } else {
   const editingShopId = new URLSearchParams(location.search).get('shopId');
