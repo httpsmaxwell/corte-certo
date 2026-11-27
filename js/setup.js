@@ -17,6 +17,7 @@ if (platformAdmin) {
   location.replace('admin-cortecerto.html');
 } else if (accessUnavailable) {
   const form = document.querySelector('main form');
+  form.removeAttribute('aria-busy');
   for (const field of form.elements) field.disabled = true;
   const error = document.createElement('p');
   error.setAttribute('role', 'alert');
@@ -46,6 +47,7 @@ if (platformAdmin) {
   const slugify = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 45);
   const draft = read();
   let editingStatus = 'draft';
+  let editingUnavailable = false;
   let existingBarbers = [];
   if (editingShopId && currentUser) {
     try {
@@ -60,6 +62,7 @@ if (platformAdmin) {
         write(draft);
       }
     } catch {
+      editingUnavailable = true;
       window.location.replace('admin-login.html');
     }
   }
@@ -215,5 +218,10 @@ if (platformAdmin) {
         error.hidden = false;
       }
     });
+  }
+  const activeForm = businessForm || servicesForm || appearanceForm;
+  if (activeForm && !editingUnavailable) {
+    activeForm.removeAttribute('aria-busy');
+    activeForm.querySelector('button[type="submit"]').disabled = false;
   }
 }
