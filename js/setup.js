@@ -9,7 +9,9 @@ const currentUser = await new Promise((resolve) => {
 if (!currentUser && !demoMode) {
   location.replace('admin-login.html?mode=signup');
 } else {
-  const KEY = demoMode ? 'cortecerto.demo.v1' : `cortecerto.owner.draft.${currentUser?.uid || 'unknown'}`;
+  const editingShopId = new URLSearchParams(location.search).get('shopId');
+  const KEY = demoMode ? 'cortecerto.demo.v1' : `cortecerto.owner.draft.${currentUser?.uid || 'unknown'}${editingShopId ? '.' + editingShopId : ''}`;
+  const nextStep = (page) => page + (editingShopId ? '?shopId=' + encodeURIComponent(editingShopId) : demoMode ? '?demo=1' : '');
   const read = () => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
@@ -25,8 +27,8 @@ if (!currentUser && !demoMode) {
   };
   const slugify = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 45);
   const draft = read();
-  const editingShopId = new URLSearchParams(location.search).get('shopId');
   let editingStatus = 'draft';
+  let existingBarbers = [];
   if (editingShopId && currentUser) {
     try {
       const shopSnapshot = await getDoc(doc(db, 'barbershops', editingShopId));
@@ -34,8 +36,11 @@ if (!currentUser && !demoMode) {
       if (!shopSnapshot.exists() || !profileSnapshot?.exists()) throw new Error('Barbearia não encontrada.');
       const profile = profileSnapshot.data();
       editingStatus = profile.status;
-      draft.shop = { ...profile, barbers: (profile.barbers || []).map((barber) => barber.name) };
-      write(draft);
+      existingBarbers = (profile.barbers || []).filter(({id}) => id !== 'any');
+      if (!draft.shop || document.querySelector('#business-form')) {
+        draft.shop = { ...profile, barbers: existingBarbers.map(({name}) => name) };
+        write(draft);
+      }
     } catch {
       window.location.replace('admin-login.html');
     }
@@ -57,7 +62,7 @@ if (!currentUser && !demoMode) {
       if (slugify(name).length < 3 || !city) return;
       const barbers = String(data.get('barbers') || '').split('\n').map((name) => name.trim()).filter(Boolean).slice(0, 20);
       draft.shop = { ...(draft.shop || {}), name, slug: editingShopId ? draft.shop?.slug : slugify(name), description: String(data.get('description') || '').trim() || 'Atendimento próximo e cuidado em cada detalhe.', city, neighborhood: String(data.get('neighborhood') || '').trim(), location: `BARBEARIA · ${city.toLocaleUpperCase('pt-BR')}`, address: [String(data.get('address') || '').trim(), city].filter(Boolean).join(', '), phone: String(data.get('phone') || '').trim(), hours: String(data.get('hours') || '').trim() || 'Segunda a sábado · 09h às 19h', barbers };
-      if (write(draft)) window.location.href = 'configurar-servicos.html';
+      if (write(draft)) window.location.href = nextStep('configurar-servicos.html');
     });
   }
 
@@ -94,7 +99,7 @@ if (!currentUser && !demoMode) {
         const error = document.querySelector('#setup-error'); error.textContent = 'Preencha o nome e o preço de cada serviço.'; error.hidden = false; return;
       }
       draft.shop = { ...(draft.shop || {}), services: services.map((service) => ({ ...service, name: String(service.name).trim(), description: String(service.description || '').trim(), price: Number(service.price) })) };
-      if (write(draft)) window.location.href = 'configurar-aparencia.html';
+      if (write(draft)) window.location.href = nextStep('configurar-aparencia.html');
     });
   }
 
@@ -124,7 +129,11 @@ if (!currentUser && !demoMode) {
         const siteRef = doc(db, 'publicSites', draft.shop.slug);
         const memberRef = doc(db, 'barbershops', shopRef.id, 'members', currentUser.uid);
         const services = (draft.shop.services || []).map((service) => ({ ...service, id: service.id || crypto.randomUUID() }));
-        const barbers = (draft.shop.barbers || []).map((name) => ({ id: crypto.randomUUID(), name }));
+        const barbers = (draft.shop.barbers || []).map((name) => {
+          const index = existingBarbers.findIndex((barber) => barber.name === name);
+          const [existing] = index < 0 ? [] : existingBarbers.splice(index, 1);
+          return { id: existing?.id || crypto.randomUUID(), name };
+        });
         if (barbers.length === 0) barbers.push({ id: 'any', name: 'Sem preferência' });
         const batch = writeBatch(db);
         const profile = {

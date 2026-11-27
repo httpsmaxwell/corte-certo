@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { decideBooking, getAgenda, saveAgenda } from './booking-api.js';
 import { auth, db } from './firebase.js';
 
 const params = new URLSearchParams(location.search);
@@ -24,10 +25,15 @@ function showError(message) {
 }
 
 function statusText(status) {
-  return ({ pending: 'Pendente', contacted: 'Em contato', declined: 'Recusado' })[status] || status;
+  return ({ pending: 'Aguardando aprovação', approved: 'Aprovado', contacted: 'Em contato', declined: 'Recusado', cancelled: 'Cancelado', expired: 'Expirado' })[status] || status;
 }
 
-function makeAppointmentRow(snapshot, shopSlug) {
+function approvalStatus(data) {
+  if (data.status === 'pending' && data.requestedAt?.toMillis?.() <= Date.now()) return 'expired';
+  return data.status;
+}
+
+function makeAppointmentRow(snapshot, isOwner) {
   const data = snapshot.data();
   const row = document.createElement('article');
   row.className = 'schedule-row';
@@ -35,31 +41,147 @@ function makeAppointmentRow(snapshot, shopSlug) {
   const person = document.createElement('div');
   person.className = 'schedule-person';
   person.append(textNode('b', data.customerName || 'Cliente'), textNode('span', `${data.customerPhone || ''} · ${data.barberSnapshot?.name || 'Sem preferência'} · ${data.serviceSnapshot?.name || 'Serviço'}`));
-  row.append(person, textNode('span', statusText(data.status), `status-pill ${data.status === 'pending' ? 'pending' : 'confirmed'}`));
-  if (data.status === 'pending') {
+  const status = approvalStatus(data);
+  row.append(person, textNode('span', statusText(status), `status-pill ${status === 'approved' ? 'confirmed' : 'pending'}`));
+  if (data.status === 'pending' && isOwner) {
     const actions = document.createElement('div');
     actions.className = 'request-actions';
-    const contacted = textNode('button', 'Marcar contato', 'button button-outline button-small');
+    const contacted = textNode('button', 'Aprovar pedido', 'button button-outline button-small');
     contacted.type = 'button';
-    contacted.addEventListener('click', () => updateRequest(snapshot.ref, 'contacted', contacted));
+    contacted.addEventListener('click', () => updateRequest(snapshot.id, 'approved', actions));
     const decline = textNode('button', 'Recusar pedido', 'button button-outline button-small');
     decline.type = 'button';
-    decline.addEventListener('click', () => updateRequest(snapshot.ref, 'declined', decline));
-    actions.append(contacted, decline);
+    decline.addEventListener('click', () => updateRequest(snapshot.id, 'declined', actions));
+    if (data.bookingVersion === 1 && status === 'pending') actions.append(contacted);
+    else if (status === 'pending') actions.append(textNode('span', 'Pedido anterior à agenda. Solicite um novo horário ao cliente antes de aprovar.'));
+    actions.append(decline);
+    row.append(actions);
+  }
+  if (status === 'approved' && isOwner) {
+    const actions = document.createElement('div');
+    actions.className = 'request-actions';
+    const cancel = textNode('button', 'Cancelar reserva', 'button button-outline button-small');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => {
+      if (window.confirm('Cancelar a reserva e liberar o horário?')) updateRequest(snapshot.id, 'cancelled', actions);
+    });
+    actions.append(cancel);
     row.append(actions);
   }
   return row;
 }
 
-async function updateRequest(reference, status, button) {
-  button.disabled = true;
+async function updateRequest(appointmentId, decision, actions) {
+  const buttons = [...actions.querySelectorAll('button')];
+  buttons.forEach((button) => { button.disabled = true; });
+  const note = document.querySelector('#shop-appointment-note');
   try {
-    await updateDoc(reference, { status, updatedAt: serverTimestamp() });
-    await loadShop();
-  } catch {
-    button.disabled = false;
-    document.querySelector('#shop-appointment-note').textContent = 'Não foi possível atualizar o pedido. Confira as regras do Firestore.';
+    await decideBooking({ shopId, appointmentId, decision });
+  } catch (error) {
+    note.textContent = error.code?.endsWith('failed-precondition')
+      ? 'O pedido mudou ou o horário ficou indisponível. Revise a agenda.'
+      : 'Não foi possível atualizar a solicitação agora.';
+    buttons.forEach((button) => { button.disabled = false; });
   }
+}
+
+let stopRequests;
+
+function agendaField(parent, title, type = 'text') {
+  const label = textNode('label', title);
+  const input = document.createElement(type === 'textarea' ? 'textarea' : 'input');
+  if (type !== 'textarea') input.type = type;
+  label.append(document.createElement('br'), input);
+  const row = document.createElement('p');
+  row.append(label);
+  parent.append(row);
+  return input;
+}
+
+function parseIntervals(value) {
+  return value.trim() ? value.trim().split(/\s*,\s*/).map((pair) => pair.split(/\s*-\s*/)) : [];
+}
+
+function formatIntervals(value = []) {
+  return value.map((pair) => pair.join('-')).join(', ');
+}
+
+async function configureAgenda(profile) {
+  document.querySelector('#shop-agenda-settings').hidden = false;
+  const form = document.querySelector('#shop-agenda-form');
+  const fields = document.querySelector('#shop-agenda-fields');
+  const feedback = document.querySelector('#shop-agenda-message');
+  const button = form.querySelector('button');
+  feedback.textContent = 'Carregando disponibilidade…';
+  let agenda;
+  try {
+    ({ agenda } = await getAgenda({ shopId }));
+  } catch {
+    feedback.textContent = 'Não foi possível carregar a disponibilidade. Atualize a página para tentar de novo.';
+    return;
+  }
+  fields.replaceChildren();
+  const services = (profile.services || []).map(({ id, name }) => {
+    const input = agendaField(fields, name + ' · duração em minutos', 'number');
+    Object.assign(input, { min: '5', max: '480', required: true });
+    input.value = agenda?.services?.find((entry) => entry.id === id)?.duration ?? '';
+    return { id, name, input };
+  });
+  const team = (profile.barbers || []).filter(({ id }) => id !== 'any');
+  const staff = team.length ? team : [{ id: 'solo', name: 'Atendimento da barbearia' }];
+  const days = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const editors = staff.map(({ id, name }) => {
+    const previous = agenda?.barbers?.find((entry) => entry.id === id);
+    const group = document.createElement('fieldset');
+    group.append(textNode('legend', name));
+    fields.append(group);
+    const assigned = services.map((service) => {
+      const input = agendaField(group, 'Atende ' + service.name, 'checkbox');
+      input.checked = previous ? previous.serviceIds.includes(service.id) : true;
+      return { id: service.id, input };
+    });
+    const weekly = days.map((day, index) => {
+      const input = agendaField(group, day);
+      input.value = formatIntervals(previous?.weekly?.[index]);
+      return input;
+    });
+    const exceptions = agendaField(group, 'Exceções · uma data AAAA-MM-DD por linha, seguida dos horários. Somente a data indica folga.', 'textarea');
+    exceptions.placeholder = '2026-12-25\n2026-12-31 09:00-12:00';
+    exceptions.value = Object.entries(previous?.exceptions || {}).map(([date, pairs]) => (date + ' ' + formatIntervals(pairs)).trim()).join('\n');
+    return { id, name, assigned, weekly, exceptions };
+  });
+  feedback.textContent = services.length ? '' : 'Cadastre um serviço primeiro.';
+  button.disabled = !services.length;
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    feedback.textContent = 'Salvando disponibilidade…';
+    try {
+      const barbers = editors.map(({ id, name, assigned, weekly, exceptions }) => {
+        const specialDays = {};
+        for (const line of exceptions.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)) {
+          const match = /^(\d{4}-\d{2}-\d{2})(?:\s+(.+))?$/.exec(line);
+          if (!match || Object.hasOwn(specialDays, match[1])) throw new Error('Revise as datas de exceção. Use uma data por linha, sem repetição.');
+          specialDays[match[1]] = parseIntervals(match[2] || '');
+        }
+        return {
+          id, name, serviceIds: assigned.filter(({ input }) => input.checked).map((entry) => entry.id),
+          weekly: Object.fromEntries(weekly.map((input, day) => [day, parseIntervals(input.value)])),
+          exceptions: specialDays,
+        };
+      });
+      await saveAgenda({ shopId, agenda: {
+        stepMinutes: agenda?.stepMinutes ?? 15,
+        services: services.map(({ id, name, input }) => ({ id, name, duration: input.valueAsNumber })),
+        barbers,
+      } });
+      feedback.textContent = 'Disponibilidade salva.';
+    } catch (error) {
+      feedback.textContent = error.message || 'Não foi possível salvar. Revise os horários.';
+    } finally {
+      button.disabled = false;
+    }
+  };
 }
 
 async function loadShop() {
@@ -74,9 +196,6 @@ async function loadShop() {
   const shop = shopSnapshot.data();
   const publicSnapshot = await getDoc(doc(db, 'publicSites', shop.slug));
   const profile = publicSnapshot.exists() ? publicSnapshot.data() : {};
-  const requests = await getDocs(query(collection(db, 'barbershops', shopId, 'appointments'), orderBy('createdAt', 'desc'), limit(100)));
-  const appointments = requests.docs.sort((a, b) => `${a.data().requestedDate}${a.data().requestedTime}`.localeCompare(`${b.data().requestedDate}${b.data().requestedTime}`));
-
   banner.hidden = false;
   header.hidden = false;
   main.hidden = false;
@@ -86,12 +205,21 @@ async function loadShop() {
   document.querySelector('#shop-name-chip').textContent = profile.name || shop.slug;
   document.querySelector('#shop-site-link').href = shop.status === 'published' ? `site.html?slug=${encodeURIComponent(shop.slug)}` : `site.html?slug=${encodeURIComponent(shop.slug)}&preview=1`;
   document.querySelector('#edit-shop-link').href = `configurar-negocio.html?shopId=${encodeURIComponent(shopId)}`;
-  document.querySelector('#shop-stats').innerHTML = `<article><span>Pedidos recentes</span><b>${appointments.length}</b><small>Até 100; ${appointments.filter((item) => item.data().status === 'pending').length} pendentes</small></article><article><span>Equipe</span><b>${(profile.barbers || []).length}</b><small>Profissionais exibidos no site</small></article><article><span>Site</span><b>${shop.status === 'published' ? 'Publicado' : 'Rascunho'}</b><small>${escapeHtml(shop.slug)}</small></article>`;
-  const requestList = document.querySelector('#shop-appointments');
-  requestList.replaceChildren();
-  if (!appointments.length) requestList.append(textNode('p', 'Ainda não há pedidos de horário.', 'empty-state'));
-  else appointments.forEach((appointment) => requestList.append(makeAppointmentRow(appointment, shop.slug)));
-  document.querySelector('#shop-appointment-note').textContent = 'Mostrando até 100 pedidos recentes. Os pedidos continuam pendentes até a confirmação feita fora deste painel.';
+  const isOwner = membership.data().role === 'owner' && shop.ownerUid === auth.currentUser.uid;
+  stopRequests?.();
+  stopRequests = onSnapshot(query(collection(db, 'barbershops', shopId, 'appointments'), orderBy('createdAt', 'desc'), limit(100)), (snapshot) => {
+    const appointments = [...snapshot.docs].sort((a, b) => Number(approvalStatus(b.data()) === 'pending') - Number(approvalStatus(a.data()) === 'pending'));
+    document.querySelector('#shop-stats').innerHTML = `<article><span>Aguardando aprovação</span><b>${appointments.filter((item) => approvalStatus(item.data()) === 'pending').length}</b><small>Nos 100 pedidos mais recentes</small></article><article><span>Equipe</span><b>${(profile.barbers || []).length}</b><small>Profissionais exibidos no site</small></article><article><span>Site</span><b>${shop.status === 'published' ? 'Publicado' : 'Rascunho'}</b><small>${escapeHtml(shop.slug)}</small></article>`;
+    const requestList = document.querySelector('#shop-appointments');
+    requestList.replaceChildren();
+    if (!appointments.length) requestList.append(textNode('p', 'Ainda não há pedidos de horário.', 'empty-state'));
+    else appointments.forEach((appointment) => requestList.append(makeAppointmentRow(appointment, isOwner)));
+    document.querySelector('#shop-appointment-note').textContent = appointments.filter((item) => approvalStatus(item.data()) === 'pending').length + ' aguardando aprovação nos 100 pedidos mais recentes.';
+
+  }, () => {
+    document.querySelector('#shop-appointment-note').textContent = 'Não foi possível acompanhar os pedidos.';
+  });
+  if (isOwner) await configureAgenda(profile);
 
   const team = document.querySelector('#shop-team');
   team.replaceChildren();
@@ -144,6 +272,7 @@ if (demo) {
   } else {
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        stopRequests?.();
         location.replace(`admin-login.html?shopId=${encodeURIComponent(shopId)}`);
         return;
       }

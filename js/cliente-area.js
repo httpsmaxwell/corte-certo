@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collectionGroup, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { collectionGroup, onSnapshot, query, where } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
 
 const demo = new URLSearchParams(location.search).get('demo') === '1';
@@ -17,6 +17,10 @@ function displayShell(user) {
   header.hidden = false;
   content.hidden = false;
   userChip.textContent = user?.email || (demo ? 'Demonstração' : 'Conta do cliente');
+}
+
+function requestState(request) {
+  return request.status === 'pending' && request.requestedAt?.toMillis() <= Date.now() ? 'expired' : request.status;
 }
 
 function renderEmpty(title, description) {
@@ -49,8 +53,9 @@ function renderRequest(snapshot) {
   time.append(timeText, barber);
 
   const status = document.createElement('span');
-  status.className = `status-pill ${request.status === 'pending' ? 'pending' : 'confirmed'}`;
-  status.textContent = ({ pending: 'Pendente', contacted: 'Em contato', declined: 'Recusado' })[request.status] || request.status;
+  status.className = `status-pill ${['approved', 'confirmed'].includes(request.status) ? 'confirmed' : 'pending'}`;
+  const state = requestState(request);
+  status.textContent = ({ pending: 'Aguardando aprovação', contacted: 'Em contato', approved: 'Confirmado', confirmed: 'Confirmado', declined: 'Recusado', cancelled: 'Cancelado', canceled: 'Cancelado', expired: 'Expirado' })[state] || state;
   row.append(date, info, time, status);
   return row;
 }
@@ -59,18 +64,17 @@ function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
-async function loadRequests(uid) {
-  try {
-    const snapshot = await getDocs(query(collectionGroup(db, 'appointments'), where('clientUid', '==', uid)));
+function loadRequests(uid) {
+  return onSnapshot(query(collectionGroup(db, 'appointments'), where('clientUid', '==', uid)), (snapshot) => {
     const requests = snapshot.docs.sort((a, b) => `${a.data().requestedDate}${a.data().requestedTime}`.localeCompare(`${b.data().requestedDate}${b.data().requestedTime}`));
-    stats.innerHTML = `<article><span>Pedidos</span><b>${requests.length}</b><small>Em todas as barbearias</small></article><article><span>Aguardando resposta</span><b>${requests.filter((item) => item.data().status === 'pending').length}</b><small>Solicitações pendentes</small></article><article><span>Conta</span><b>Ativa</b><small>${escapeHtml(userChip.textContent)}</small></article>`;
+    stats.innerHTML = `<article><span>Pedidos</span><b>${requests.length}</b><small>Em todas as barbearias</small></article><article><span>Aguardando resposta</span><b>${requests.filter((item) => requestState(item.data()) === 'pending').length}</b><small>Solicitações pendentes</small></article><article><span>Conta</span><b>Ativa</b><small>${escapeHtml(userChip.textContent)}</small></article>`;
     if (!requests.length) renderEmpty('Você ainda não tem pedidos', 'Quando pedir um horário a uma barbearia, ele aparecerá aqui.');
     else appointments.replaceChildren(...requests.map(renderRequest));
     note.textContent = 'Os horários ficam como solicitações até a barbearia confirmar com você.';
-  } catch {
+  }, () => {
     stats.innerHTML = '<article><span>Conta</span><b>Ativa</b><small>Login conectado</small></article>';
     renderEmpty('Não foi possível carregar seus pedidos', 'Confira a conexão ou tente novamente mais tarde.');
-  }
+  });
 }
 
 if (demo) {
@@ -97,12 +101,15 @@ if (demo) {
     await signOut(auth);
     location.replace('cliente-login.html');
   });
+  let unsubscribeRequests;
   onAuthStateChanged(auth, (user) => {
+    unsubscribeRequests?.();
+    appointments.replaceChildren();
     if (!user) {
       location.replace('cliente-login.html?return=cliente-area');
       return;
     }
     userChip.textContent = user.email || 'Conta Google';
-    loadRequests(user.uid);
+    unsubscribeRequests = loadRequests(user.uid);
   });
 }

@@ -85,42 +85,8 @@ service cloud.firestore {
           || isShopMember(shopId)
           || (signedIn() && resource.data.clientUid == request.auth.uid);
 
-        allow create: if signedIn()
-          && request.resource.data.keys().hasOnly([
-            'shopId', 'slug', 'clientUid', 'customerName', 'customerPhone',
-            'serviceSnapshot', 'barberSnapshot', 'requestedDate', 'requestedTime',
-            'requestedAt', 'status', 'createdAt'
-          ])
-          && request.resource.data.shopId == shopId
-          && request.resource.data.clientUid == request.auth.uid
-          && request.resource.data.customerName is string
-          && request.resource.data.customerName.size() > 0
-          && request.resource.data.customerName.size() <= 80
-          && request.resource.data.customerPhone is string
-          && request.resource.data.customerPhone.size() > 0
-          && request.resource.data.customerPhone.size() <= 24
-          && request.resource.data.serviceSnapshot is map
-          && request.resource.data.barberSnapshot is map
-          && request.resource.data.requestedDate is string
-          && request.resource.data.requestedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
-          && request.resource.data.requestedTime is string
-          && request.resource.data.requestedTime.matches('^\\d{2}:\\d{2}$')
-          && request.resource.data.requestedAt is timestamp
-          && request.resource.data.requestedAt > request.time
-          && request.resource.data.status == 'pending'
-          && request.resource.data.createdAt == request.time
-          && get(/databases/$(database)/documents/barbershops/$(shopId)).data.status == 'published'
-          && get(/databases/$(database)/documents/publicSites/$(request.resource.data.slug)).data.shopId == shopId
-          && request.resource.data.serviceSnapshot in get(/databases/$(database)/documents/publicSites/$(request.resource.data.slug)).data.services
-          && request.resource.data.barberSnapshot in get(/databases/$(database)/documents/publicSites/$(request.resource.data.slug)).data.barbers;
-
-        allow update: if isPlatformAdmin()
-          || (isShopMember(shopId)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && resource.data.status == 'pending'
-            && request.resource.data.status in ['contacted', 'declined']
-            && request.resource.data.updatedAt == request.time);
-        allow delete: if isPlatformAdmin();
+        // As funções validam agendamento, aprovação e bloqueio em transação.
+        allow write: if false;
       }
     }
 
@@ -164,9 +130,10 @@ service cloud.firestore {
           && getAfter(shopPath(resource.data.shopId)).data.status == request.resource.data.status);
       allow delete: if isPlatformAdmin();
     }
-    // Consultas collectionGroup('appointments') do painel global.
+    // Consultas collectionGroup('appointments') da plataforma e do próprio cliente.
     match /{path=**}/appointments/{appointmentId} {
-      allow get, list: if isPlatformAdmin();
+      allow get, list: if isPlatformAdmin()
+        || (signedIn() && resource.data.clientUid == request.auth.uid);
     }
   }
 }

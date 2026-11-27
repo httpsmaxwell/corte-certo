@@ -39,3 +39,14 @@ O arquivo `firebase.json` aponta para `firestore.rules` e `.firebaserc` selecion
 - Para reduzir leituras no começo, os painéis mostram os 50 pedidos mais recentes na plataforma e até 100 na barbearia. Paginação/histórico completo ainda não estão implementados.
 - Ainda não há convites de equipe, registro de auditoria do painel global, App Check ou limitação de abuso.
 - As regras deste arquivo ainda precisam ser publicadas e exercitadas no projeto. Não use dados reais até concluir essa etapa e validar os fluxos.
+## Nova agenda com aprovação manual
+
+A API roda como Netlify Function em Node.js 22. O Firebase continua responsável pela autenticação e pelo Firestore no plano Spark. A agenda deve ser configurada no painel da barbearia. Cada serviço precisa de duração e cada profissional precisa de expediente e dos serviços que atende. Os intervalos separados indicam pausas e as exceções substituem a jornada da data. A versão inicial usa horário de Manaus e mostra até 90 dias.
+
+Solicitações pendentes não retêm a vaga. Na aprovação, a função autentica o dono, verifica a agenda e grava a confirmação e o intervalo ocupado em uma transação. Cancelar uma reserva aprovada libera o intervalo. Pedidos antigos podem ser recusados, mas precisam ser refeitos para aprovação pelo novo fluxo.
+
+Antes de publicar, confirme o plano gratuito do site no Netlify e configure `CORTE_CERTO_FIREBASE_SERVICE_ACCOUNT` como variável secreta de produção no Netlify. O valor é o JSON da conta de serviço dedicada ao projeto `corte-certo-d9b2e`, com acesso aos dados do Firestore (papel Cloud Datastore User). Guarde a chave somente na configuração do Netlify. A função verifica os tokens de ID do Firebase e autoriza as ações do dono no servidor.
+
+Instale as dependências com `npm ci`. Rode `firebase emulators:exec --project demo-cortecerto --only firestore,auth "node functions/booking.integration.mjs"` para validar a agenda com duas barbearias. O teste chama o handler da Netlify Function e usa Auth e Firestore emulados. Use `node netlify/build.mjs` para gerar o diretório público.
+
+Coordene a publicação de índices, regras e frontend. As novas regras encerram a escrita pelo fluxo legado e a página nova precisa da função configurada. A área do cliente e a do administrador global usam índices de grupo de coleções incluídos em `firestore.indexes.json`. Após a publicação, configure a agenda de cada barbearia que for receber pedidos.

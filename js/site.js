@@ -1,6 +1,7 @@
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { addDoc, collection, doc, getDoc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
+import { availability, requestBooking } from './booking-api.js';
 
 const params = new URLSearchParams(location.search);
 const demo = params.get('demo') === '1';
@@ -79,16 +80,17 @@ function renderShop(profile) {
     serviceSelect.append(option);
   }
 
-  const barbers = profile.barbers?.length ? profile.barbers : [{ id: 'any', name: 'Sem preferência' }];
+  const barbers = [{ id: 'any', name: 'Sem preferência' }, ...(profile.barbers || []).filter(({id}) => id !== 'any')];
   for (const barber of barbers) {
     const option = document.createElement('option');
     option.value = barber.id;
     option.textContent = barber.name;
     barberSelect.append(option);
   }
+  barberSelect.value = 'any';
   document.querySelector('#booking-legal').textContent = demo
     ? 'Demonstração: nenhum pedido será salvo.'
-    : 'O pedido fica pendente até a barbearia confirmar. Este site ainda não calcula horários disponíveis.';
+    : 'O horário pode mudar até a aprovação. Acompanhe a decisão na área do cliente.';
   document.querySelector('main').hidden = false;
   document.querySelector('.public-header').hidden = false;
   document.querySelector('.public-footer').hidden = false;
@@ -151,121 +153,161 @@ async function publishShop() {
   }
 }
 
-function addTimes() {
-  ['09:00', '09:30', '10:30', '11:00', '14:00', '15:30'].forEach((time) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'time-option';
-    button.textContent = time;
-    button.setAttribute('aria-pressed', 'false');
-    button.addEventListener('click', () => {
-      timeOptions.querySelectorAll('.time-option').forEach((option) => {
-        option.classList.remove('selected');
-        option.setAttribute('aria-pressed', 'false');
+
+
+const slotMessage = document.querySelector('#slot-message');
+const review = document.querySelector('#booking-review');
+const submit = document.querySelector('#booking-submit');
+const confirm = document.querySelector('#booking-confirm');
+const fields = [serviceSelect, barberSelect, dateInput, nameInput, phoneInput];
+const draftKey = 'cortecerto.pending.booking';
+let slotQuery = 0;
+let pendingReview = null;
+
+function closeReview() {
+  pendingReview = null;
+  review.hidden = true;
+  submit.hidden = false;
+}
+
+async function loadTimes(previousTime) {
+  const queryId = ++slotQuery;
+  closeReview();
+  timeError.hidden = true;
+  timeInput.value = '';
+  timeOptions.replaceChildren();
+  if (!shop || !serviceSelect.value || !dateInput.value || !dateInput.validity.valid || !barberSelect.value) {
+    slotMessage.textContent = 'Selecione o serviço e a data para ver os horários.';
+    return;
+  }
+  slotMessage.textContent = 'Consultando horários…';
+  try {
+    const criteria = { slug: shop.slug, serviceId: serviceSelect.value, barberId: barberSelect.value, date: dateInput.value };
+    const slots = demo ? ['09:00', '10:30', '14:00'].map((time) => ({ time })) : (await availability(criteria)).slots;
+    if (queryId !== slotQuery) return;
+    slotMessage.textContent = slots.length ? (demo ? 'Horários de demonstração.' : 'Horário local da barbearia.') : 'Nenhum horário disponível nesta data.';
+    for (const { time } of slots) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'time-option';
+      button.textContent = time;
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => {
+        closeReview();
+        for (const option of timeOptions.children) {
+          option.classList.toggle('selected', option === button);
+          option.setAttribute('aria-pressed', String(option === button));
+        }
+        timeInput.value = time;
+        timeError.hidden = true;
       });
-      button.classList.add('selected');
-      button.setAttribute('aria-pressed', 'true');
-      timeInput.value = time;
-      timeError.hidden = true;
-    });
-    timeOptions.append(button);
-  });
+      timeOptions.append(button);
+      if (time === previousTime) button.click();
+    }
+  } catch {
+    if (queryId !== slotQuery) return;
+    slotMessage.textContent = 'Não foi possível consultar a agenda.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'time-option';
+    retry.textContent = 'Tentar novamente';
+    retry.addEventListener('click', () => loadTimes());
+    timeOptions.append(retry);
+  }
 }
 
-async function sendBooking(payload) {
-  const service = shop.services.find((item) => item.id === payload.serviceId);
-  const barber = (shop.barbers || []).find((item) => item.id === payload.barberId);
-  const bookingDate = new Date(`${payload.date}T${payload.time}:00`);
-  await addDoc(collection(db, 'barbershops', shop.shopId, 'appointments'), {
-    shopId: shop.shopId,
-    slug: shop.slug,
-    clientUid: auth.currentUser.uid,
-    customerName: payload.customerName,
-    customerPhone: payload.customerPhone,
-    serviceSnapshot: service,
-    barberSnapshot: barber || { id: 'any', name: 'Sem preferência' },
-    requestedDate: payload.date,
-    requestedTime: payload.time,
-    requestedAt: bookingDate,
-    status: 'pending',
-    createdAt: serverTimestamp(),
-  });
-  sessionStorage.removeItem('cortecerto.pending.booking');
-  successBox.textContent = 'Pedido enviado para a barbearia. Ele continua pendente até a confirmação.';
-  successBox.hidden = false;
-}
-
-document.querySelector('#booking-date').min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+dateInput.min = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Manaus', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 publishButton.addEventListener('click', publishShop);
-addTimes();
-
-await new Promise((resolve) => {
-  const unsubscribe = onAuthStateChanged(auth, (user) => { unsubscribe(); resolve(user); });
+for (const field of fields.slice(0, 3)) field.addEventListener('change', () => loadTimes());
+for (const field of fields.slice(3)) field.addEventListener('input', closeReview);
+document.querySelector('#booking-edit').addEventListener('click', () => {
+  closeReview();
+  serviceSelect.focus();
 });
 
-form.addEventListener('submit', async (event) => {
+form.addEventListener('submit', (event) => {
   event.preventDefault();
+  if (!shop || confirm.disabled) return;
   if (!timeInput.value) {
     timeError.hidden = false;
     timeOptions.querySelector('.time-option')?.focus();
     return;
   }
-  if (!serviceSelect.value || !dateInput.value || !nameInput.value.trim() || !phoneInput.value.trim()) return;
-  const payload = {
-    slug: shop.slug,
-    serviceId: serviceSelect.value,
-    barberId: barberSelect.value,
-    date: dateInput.value,
-    time: timeInput.value,
-    customerName: nameInput.value.trim(),
-    customerPhone: phoneInput.value.trim(),
+  const customerName = nameInput.value.trim();
+  const customerPhone = phoneInput.value.trim();
+  if (!customerName || !customerPhone) {
+    successBox.textContent = 'Preencha seu nome e telefone.';
+    successBox.hidden = false;
+    return;
+  }
+  successBox.hidden = true;
+  pendingReview = {
+    slug: shop.slug, serviceId: serviceSelect.value, barberId: barberSelect.value,
+    date: dateInput.value, time: timeInput.value, customerName, customerPhone,
   };
+  const service = serviceSelect.selectedOptions[0].textContent;
+  const barber = barberSelect.selectedOptions[0].textContent;
+  const date = pendingReview.date.split('-').reverse().join('/');
+  document.querySelector('#booking-review-details').textContent = [service, barber, date + ' às ' + pendingReview.time, customerName, customerPhone].join(' · ');
+  confirm.textContent = demo ? 'Continuar na demonstração' : auth.currentUser ? 'Enviar solicitação' : 'Entrar para enviar';
+  submit.hidden = true;
+  review.hidden = false;
+  document.querySelector('#booking-review-title').focus();
+});
+
+confirm.addEventListener('click', async () => {
+  if (!pendingReview || confirm.disabled) return;
+  const payload = pendingReview;
   if (demo) {
     localStorage.setItem('cortecerto.booking.demo.v1', JSON.stringify({ ...payload, service: serviceSelect.selectedOptions[0].textContent, barber: barberSelect.selectedOptions[0].textContent, shop: shop.name, demo: true }));
     location.href = 'cliente-login.html?demo=1';
     return;
   }
-  const user = auth.currentUser;
-  if (!user) {
-    sessionStorage.setItem('cortecerto.pending.booking', JSON.stringify(payload));
+  if (!auth.currentUser) {
+    sessionStorage.setItem(draftKey, JSON.stringify(payload));
     location.href = 'cliente-login.html?return=booking';
     return;
   }
-  const button = document.querySelector('#booking-submit');
-  button.disabled = true;
-  successBox.hidden = true;
+  confirm.disabled = true;
+  for (const field of fields) field.disabled = true;
+  for (const button of timeOptions.children) button.disabled = true;
   try {
-    await sendBooking(payload);
-  } catch (error) {
-    successBox.textContent = error.code === 'permission-denied'
-      ? 'O pedido ainda não foi liberado pelas regras do Firebase. Tente novamente mais tarde.'
-      : 'Não foi possível enviar o pedido. Confira os dados e tente novamente.';
-    successBox.hidden = false;
+    await requestBooking(payload);
+    sessionStorage.removeItem(draftKey);
+    form.reset();
+    barberSelect.value = 'any';
+    await loadTimes();
+    const link = document.createElement('a');
+    link.href = 'cliente-area.html';
+    link.textContent = 'Acompanhar na área do cliente';
+    successBox.replaceChildren('Solicitação enviada. Aguardando aprovação da barbearia. ', link);
+  } catch {
+    await loadTimes(payload.time);
+    successBox.textContent = 'Não foi possível enviar a solicitação. Confira os horários atualizados e tente novamente.';
   } finally {
-    button.disabled = false;
+    confirm.disabled = false;
+    for (const field of fields) field.disabled = false;
+    for (const button of timeOptions.children) button.disabled = false;
+    successBox.hidden = false;
   }
 });
 
+await new Promise((resolve) => {
+  const unsubscribe = onAuthStateChanged(auth, (user) => { unsubscribe(); resolve(user); });
+});
 await readShop();
-
-if (!demo && params.get('continue') === 'booking') {
-  try {
-    const pending = JSON.parse(sessionStorage.getItem('cortecerto.pending.booking') || 'null');
-    if (pending && pending.slug === slug && auth.currentUser) {
-      dateInput.value = pending.date;
-      serviceSelect.value = pending.serviceId;
-      barberSelect.value = pending.barberId;
-      nameInput.value = pending.customerName;
-      phoneInput.value = pending.customerPhone;
-      timeInput.value = pending.time;
-      timeOptions.querySelectorAll('.time-option').forEach((button) => {
-        if (button.textContent === pending.time) { button.classList.add('selected'); button.setAttribute('aria-pressed', 'true'); }
-      });
-      await sendBooking(pending);
-      document.querySelector('#pedido').scrollIntoView({ behavior: 'smooth' });
-    }
-  } catch {
-    successBox.textContent = 'Não foi possível concluir o pedido após o login. Confira a barbearia e tente novamente.';
-    successBox.hidden = false;
+await loadTimes();
+if (shop && !demo && params.get('continue') === 'booking' && auth.currentUser) {
+  let draft;
+  try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { sessionStorage.removeItem(draftKey); }
+  if (draft?.slug === slug) {
+    dateInput.value = draft.date;
+    serviceSelect.value = draft.serviceId;
+    barberSelect.value = draft.barberId;
+    nameInput.value = draft.customerName;
+    phoneInput.value = draft.customerPhone;
+    await loadTimes(draft.time);
+    document.querySelector('#pedido').scrollIntoView();
+    if (timeInput.value) form.requestSubmit();
   }
 }
