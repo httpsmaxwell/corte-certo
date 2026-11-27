@@ -84,10 +84,10 @@ function summary(list,details) {
 }
 function reviewDetails(services, date, time, amounts, givenAddress=shop.address) {
   return [
+    ['Dia e horário',formatDate(date)+' às '+time],
     ['Serviços',services.map(s=>s.name).join(' + ')],
     ['Duração',amounts.duration?amounts.duration+' min':'A confirmar'],
     ['Valor total',formatPrice(amounts.price)],
-    ['Dia e horário',formatDate(date)+' às '+time],
     ['Endereço',givenAddress||shop.city],
   ];
 }
@@ -103,8 +103,11 @@ function renderCatalog() {
     const row=node('li','',quick);
     const pick=button('',()=>start(service.id),row);
     pick.className='shop-service-pick';
-    node('strong',service.name,pick);
-    node('span',[service.duration?service.duration+' min':'Duração a confirmar',formatPrice(service.price)].join(' · '),pick);
+    const details=node('div','',pick);
+    node('strong',service.name,details);
+    node('span',service.duration?service.duration+' min':'Duração a confirmar',details);
+    node('strong',formatPrice(service.price),pick);
+    node('span','›',pick).setAttribute('aria-hidden','true');
     const label=node('label','',options);
     label.className='shop-service-choice';
     const input=node('input','',label);
@@ -134,16 +137,30 @@ function updateTotals() {
     : 'Você pode escolher mais de um serviço.';
   if(view===1)next.disabled=!services.length;
 }
+function displayHours(hours) {
+  const weekdays=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const groups=[];
+  for(const line of hours.split('\n')) {
+    const match=/^([^ ]+) · (.+)$/.exec(line);
+    const index=weekdays.indexOf(match?.[1]);
+    if(index===-1) { groups.push({label:line}); continue; }
+    const last=groups.at(-1);
+    if(last?.end===index-1 && last.hours===match[2])last.end=index;
+    else groups.push({start:index,end:index,hours:match[2]});
+  }
+  return groups.map(g=>g.label??(weekdays[g.start]+(g.start===g.end?'':' a '+weekdays[g.end].toLowerCase())+' · '+g.hours)).join('\n');
+}
 function renderShop() {
   document.title=shop.name+' · CorteCerto';
   if(['classico','clean','urbano'].includes(shop.theme))document.body.dataset.theme=shop.theme;
   else delete document.body.dataset.theme;
   if(/^#[a-f0-9]{6}$/i.test(shop.accent??''))document.body.style.setProperty('--shop-brand',shop.accent);
   $('#public-title').textContent=shop.name;
+  $('#shop-location').textContent=[shop.neighborhood,shop.city].filter(Boolean).join(' · ');
   $('#public-address').textContent=shop.address||shop.city||'';
   exposeLink('#map-link',shop.address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(shop.address):'');
   exposeLink('#shop-whatsapp',!demo?messageUrl(getDestination()):'');
-  $('#hours-copy').textContent=shop.hours||'Horário não informado.';
+  $('#hours-copy').textContent=displayHours(shop.hours||'Horário não informado.');
   const current=professional.value||'any';
   professional.replaceChildren(new Option('Sem preferência','any'));
   if(teamEnabled()) for(const item of shop.barbers??[]) {
@@ -163,7 +180,8 @@ function openView(step,focus=true) {
   form.hidden=step===5;
   $('#booking-success').hidden=step!==5;
   if(step===0)return;
-  if(step===5){$('#success-title').focus();return;}
+  $('#booking-progress').hidden=step===5;
+  if(step===5){$('#booking-title').focus();return;}
   $('#booking-step').textContent='Passo '+step+' de 4';
   $('#booking-progress').value=step;
   $('#booking-title').textContent=steps[step-1];
@@ -182,26 +200,41 @@ function start(id) {
 function dayStrip(dates) {
   const strip=$('#booking-days');
   strip.replaceChildren();
+  $('#booking-week').textContent=dates.length?formatDate(dates[0]).slice(0,5)+' a '+formatDate(dates.at(-1)).slice(0,5):'';
   for(const date of dates) {
-    const item=button(formatDay(date),()=>{
+    const label=formatDay(date);
+    const item=button('',()=>{
       chosenDay=date;chosenTime='';requestId=null;
       dayStrip(dates);renderTimes();
       strip.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
     },strip);
     item.setAttribute('aria-pressed',String(chosenDay===date));
     item.disabled=!slots[date]?.length;
-    node('small',item.disabled?(dayStates[date]==='closed'?'Fechado':'Sem vagas'):'Disponível',item);
+    const state=item.disabled?(dayStates[date]==='closed'?'Fechado':'Sem vagas'):'Disponível';
+    item.setAttribute('aria-label',label+' · '+state);
+    node('small',label.split('.')[0].slice(0,3),item);
+    node('strong',date.slice(-2),item);
+    if(item.disabled)node('small',state,item).className='shop-day-state';
   }
 }
 function renderTimes() {
   const list=$('#time-options');
   list.replaceChildren();
+  const groups=new Map();
   for(const {time} of slots[chosenDay]??[]) {
+    const hour=Number(time.slice(0,2));
+    const period=hour<12?'Manhã':hour<18?'Tarde':'Noite';
+    if(!groups.has(period)){
+      const group=node('section','',list);
+      node('h2',period,group);
+      groups.set(period,node('div','',group));
+    }
+    const grid=groups.get(period);
     const pick=button(time,()=>{
       chosenTime=time;requestId=null;
-      for(const item of list.children)item.setAttribute('aria-pressed',String(item===pick));
+      for(const item of list.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===pick));
       next.disabled=false;
-    },list);
+    },grid);
     pick.setAttribute('aria-pressed',String(chosenTime===time));
   }
   next.disabled=!chosenTime;
@@ -252,7 +285,7 @@ async function refreshProfile() {
     if(shop!==current)return;
     shop.services=page.services;
     if(page.hours)shop.hours=page.hours;
-    $('#hours-copy').textContent=shop.hours||'Horário não informado.';
+    $('#hours-copy').textContent=displayHours(shop.hours||'Horário não informado.');
     $('#shop-open-status').textContent=page.open?'Aberto agora':page.next?'Abre às '+page.next:'Fechado agora';
     for(const id of selected)if(!catalog().some(s=>s.id===id))selected.delete(id);
     if(!sending)renderCatalog();
@@ -277,7 +310,7 @@ async function send() {
       customerName,customerPhone,requestId,quote:amounts,...(teamEnabled()?{barberId:professional.value}:{})});
     if(!demo)try{localStorage.setItem(contactKey,JSON.stringify({name:customerName,phone:customerPhone}));}catch{}
     $('#booking-step').textContent='';
-    $('#booking-title').textContent='Seu pedido';
+    $('#booking-title').textContent='Pedido enviado';
     $('#success-status').textContent=demo?'Demonstração: nenhum pedido foi gravado.':result.status==='approved'?'Horário confirmado.':
       result.status==='pending'?'Aguardando confirmação da barbearia.':'Pedido já registrado. Fale com a barbearia.';
     summary($('#success-summary'),reviewDetails(services,date,time,amounts,address));
