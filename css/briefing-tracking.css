@@ -29,8 +29,25 @@
 .tracking-card li { padding: .55rem .75rem; color: var(--muted); border:1px solid var(--line); border-radius:.55rem; }
 .tracking-card li[aria-current="step"] { color: var(--accent); background:var(--tint); border-color:#8ca591; font-weight:750; }
 .tracking-buttons { display:grid; gap:.6rem; margin-top:.85rem; }
-.tracking-card .button-whatsapp { width:100%; background:#25d366; color:#0b2e13; border:1px solid #20bd5a; font-weight:750; box-shadow:0 4px 14px rgba(37,211,102,.3); }
-.tracking-card .button-whatsapp:hover { background:#20bd5a; }
+.tracking-card .button-whatsapp {
+  width: 100%;
+  background: var(--tint);
+  color: var(--accent);
+  border: 1px solid #8ca591;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.tracking-card .button-whatsapp:hover {
+  background: #d9e9dc;
+  border-color: var(--accent);
+}
 .tracking-card #tracking-site { width:100%; background:var(--tint); color:var(--accent); border:1px solid #8ca591; }
 .tracking-card #tracking-site:hover { background:#d9e9dc; }
 .tracking-card button { background: transparent; }

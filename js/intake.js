@@ -343,7 +343,7 @@ function render(){
     ? `Rascunho salvo · ${state.shopName.trim()}` : "Seu rascunho está salvo neste aparelho.";
   if(!state.started || showCover) return;
   if(state.done){
-    $("tracking-open").hidden = $("tracking-copy").hidden = $("tracking-hint").hidden = !hasLink;
+    $("tracking-open").hidden = !hasLink;
     const waBtn = $("tracking-whatsapp");
     if (hasLink) {
       const url = trackingUrl(state.trackingToken);
@@ -436,15 +436,6 @@ $("prevBtn").onclick = ()=>{
   else { showCover=true; save(); render(); $("startBtn").focus(); }
 };
 $("reviewBtn").onclick = ()=>{ state={...fresh(),trackingToken:state.trackingToken}; syncInputs(); save(); render(); window.scrollTo({top:0}); };
-$("tracking-copy").onclick = async () => {
-  const url = trackingUrl(state.trackingToken);
-  try {
-    await navigator.clipboard.writeText(url);
-    $("tracking-hint").textContent = 'Link copiado. Guarde em um lugar fácil de encontrar.';
-  } catch {
-    window.prompt('Copie seu link privado de acompanhamento', url);
-  }
-};
 $("resetBtn").onclick = ()=>{
   if(state.started && !confirm("Apagar tudo o que você preencheu e recomeçar?")) return;
   try{ localStorage.removeItem(KEY); }catch{}
