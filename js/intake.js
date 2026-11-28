@@ -1,16 +1,19 @@
 import {isTrackingToken, trackingUrl} from './briefing-tracking.js';
 
 const KEY = "cortecerto_intake_v1";
-const TOTAL = 10;
-const STEP_NAMES = {1:"Nome e frase",2:"Logo e cores",3:"Contato",4:"Endereço",5:"Horários",6:"Agendamentos",7:"Serviços",8:"Equipe",9:"Fotos",10:"Revisão"};
+const STEP_NAMES = ["Nome e frase","Paleta","Contato","CEP","Endereço","Dias","Horários","Agendamentos","Serviços","Equipe","Observações","Logo e fotos","Revisão"];
+const TOTAL = STEP_NAMES.length;
 const THEMES = {green:"Verde garrafa e marfim", ivory:"Grafite e marfim", gold:"Preto e ouro fosco", mono:"Chumbo e prata"};
 const QUICK = [["Corte",35,40],["Barba",25,30],["Corte e barba",55,60],["Sobrancelha",15,15],["Pezinho",10,10]];
 const $ = id => document.getElementById(id);
+const addressFields = ["street","addressNumber","neighborhood","city","addressState","addressExtra"];
+const oldSteps = [0,1,2,3,4,6,8,9,10,12,13];
 
 const DEFAULTS = {
   started:false, done:false, step:1, shopName:"", slogan:"", theme:"green", ownerName:"", whatsapp:"", instagram:"",
-  address:"", mapsLink:"", days:["Seg","Ter","Qua","Qui","Sex","Sáb"], openTime:"09:00", closeTime:"20:00", approval:"manual",
-  services:[{name:"Corte degradê",price:"35",duration:"40",confirmed:true}], barbers:"", amenities:[], extras:"", slug:"", logo:"", photos:[], hoursMode:"same", dayHours:{}, lunch:false, lunchStart:"12:00", lunchEnd:"13:00"
+  version:2, cep:"", cepFill:{}, street:"", addressNumber:"", neighborhood:"", city:"", addressState:"", addressExtra:"",
+  mapsLink:"", days:[], openTime:"", closeTime:"", approval:"manual",
+  services:[{name:"",price:"",duration:"30",confirmed:false}], barbers:"", amenities:[], extras:"", slug:"", logo:"", photos:[], hoursMode:"same", dayHours:{}, lunch:false, lunchStart:"12:00", lunchEnd:"13:00"
 };
 const fresh = () => JSON.parse(JSON.stringify(DEFAULTS));
 
@@ -19,45 +22,92 @@ function load(){
     const s = JSON.parse(localStorage.getItem(KEY));
     if(!s) return fresh();
     const m = {...fresh(), ...s};
+    if (s.version !== 2) {
+      m.street = s.address || "";
+      m.step = oldSteps[s.step] || 1;
+    }
     if(!Array.isArray(m.services) || !m.services.length) m.services = fresh().services;
     return m;
   }catch{ return fresh(); }
 }
 let state = load();
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch{} preview(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch{} }
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const slug = t => (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"") || "sua-barbearia";
 const siteSlug = () => slug(state.slug || state.shopName).slice(0,63).replace(/-+$/g,"");
 const digits = s => String(s||"").replace(/\D/g,"");
+const maskCep = (value) => digits(value).slice(0,8).replace(/^(\d{5})(\d)/, "$1-$2");
+let cepRequest;
+
+async function lookupCep() {
+  cepRequest?.abort();
+  const status = $("cep-status");
+  const code = digits(state.cep);
+  status.textContent = "";
+  if (code.length !== 8) return;
+  const controller = new AbortController();
+  cepRequest = controller;
+  const initial = Object.fromEntries(addressFields.map((key) => [key,state[key]]));
+  status.textContent = "Buscando o CEP…";
+  try {
+    const response = await fetch(`https://viacep.com.br/ws/${code}/json/`, {
+      signal:AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+      referrerPolicy:"no-referrer",
+    });
+    if (!response.ok) throw new Error("Consulta indisponível");
+    const result = await response.json();
+    if (controller.signal.aborted || digits(state.cep) !== code) return;
+    if (result.erro) {
+      status.textContent = "CEP não encontrado. Você pode preencher o endereço manualmente.";
+      return;
+    }
+    const fields = {street:result.logradouro,neighborhood:result.bairro,city:result.localidade,addressState:result.uf};
+    state.cepFill = {};
+    for (const [id,value] of Object.entries(fields)) {
+      if (typeof value !== "string" || !value.trim() || state[id] !== initial[id]) continue;
+      state.cepFill[id] = state[id] = $(id).value = value.trim().slice(0,$(id).maxLength);
+    }
+    save();
+    status.textContent = "CEP encontrado. Confira o endereço na próxima etapa.";
+  } catch {
+    if (!controller.signal.aborted && digits(state.cep) === code) {
+      status.textContent = "Não foi possível consultar o CEP. Você pode preencher o endereço manualmente.";
+    }
+  }
+}
+
+$("cep").addEventListener("input", (event) => {
+  const nextCep = event.target.value = maskCep(event.target.value);
+  if (nextCep === state.cep) return;
+  for (const [id,value] of Object.entries(state.cepFill)) {
+    if (state[id] === value) state[id] = $(id).value = "";
+  }
+  state.cepFill = {};
+  state.cep = nextCep;
+  $("e-cep").classList.remove("on");
+  event.target.removeAttribute("aria-invalid");
+  save();
+  void lookupCep();
+});
+$("manual-address").onclick = () => {
+  cepRequest?.abort();
+  $("cep-status").textContent = "";
+  if (digits(state.cep).length !== 8) state.cep = $("cep").value = "";
+  go(5);
+};
+
+function formattedAddress() {
+  const streetLine = [state.street,state.addressNumber].map((value) => value.trim()).filter(Boolean).join(", ");
+  const cityLine = [state.city,state.addressState].map((value) => value.trim()).filter(Boolean).join(" / ");
+  return [streetLine,state.neighborhood.trim(),cityLine,state.addressExtra.trim(),state.cep ? "CEP " + state.cep : ""].filter(Boolean).join(" · ");
+}
 function maskPhone(v){
   const d = digits(v).slice(0,11);
   if(d.length<=2) return d ? "("+d : "";
   if(d.length<=6) return `(${d.slice(0,2)}) ${d.slice(2)}`;
   if(d.length<=10) return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;
   return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
-}
-
-/* prévia + tema */
-function preview(){
-  document.body.dataset.theme = state.theme;
-  $("pName").textContent = state.shopName.trim() || "Sua barbearia";
-  $("pSlogan").textContent = state.slogan.trim() || "Seu site oficial com agenda online";
-  $("pUrl").textContent = siteSlug()+".netlify.app";
-  $("pTheme").textContent = THEMES[state.theme];
-  $("pHours").textContent = `${state.openTime||"09:00"} – ${state.closeTime||"20:00"}`;
-  $("pLogo").hidden = !state.logo; if(state.logo) $("pLogo").src = state.logo;
-  $("pCover").hidden = !state.photos.length; if(state.photos.length) $("pCover").src = state.photos[0];
-  $("slug").placeholder = slug(state.shopName);
-  const info = [];
-  if(state.address.trim()) info.push(state.address.trim());
-  if(state.instagram.trim()) info.push("Instagram "+state.instagram.trim());
-  info.push(state.days.length ? hoursText() : "Escolha os dias de atendimento");
-  $("pInfo").innerHTML = info.map(t=>`<div>${esc(t)}</div>`).join("");
-  $("pSvc").innerHTML = state.services.filter(x=>x.confirmed && x.name.trim()).map(x=>`<li><span>${esc(x.name)}${x.duration?`<small>${esc(x.duration)} min</small>`:""}</span><span>${x.price?"R$ "+esc(x.price):""}</span></li>`).join("");
-  $("pTeam").innerHTML = (state.barbers.trim()?`<div class="mock-label">Equipe</div><div>${esc(state.barbers.trim())}</div>`:"") + (state.amenities.length?`<div class="mini-tags">${state.amenities.map(a=>`<span>${esc(a)}</span>`).join("")}</div>`:"");
-  $("pTeam").style.display = $("pTeam").innerHTML ? "block" : "none";
-  $("pWa").style.display = digits(state.whatsapp).length>=10 ? "" : "none";
 }
 
 /* serviços */
@@ -102,12 +152,13 @@ $("editing").addEventListener("input", e=>{
 $("addSvc").onclick = ()=>{ state.services.push({name:"",price:"",duration:"30",confirmed:false}); save(); renderServices(); const x=$("editing").querySelector("input"); x&&x.focus(); };
 
 /* campos simples */
-["shopName","slogan","ownerName","whatsapp","instagram","address","mapsLink","openTime","closeTime","barbers","extras","slug","lunchStart","lunchEnd"].forEach(id=>{
+["shopName","slogan","ownerName","whatsapp","instagram",...addressFields,"mapsLink","openTime","closeTime","barbers","extras","slug","lunchStart","lunchEnd"].forEach(id=>{
   $(id).addEventListener("input", e=>{
     let v = e.target.value;
     if(id==="whatsapp"){ v = maskPhone(v); e.target.value = v; }
     if(id==="slug"){ v = v.toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").slice(0,40); e.target.value = v; }
     if(id==="instagram"){ v = v.replace(/\s/g,""); if(v && v[0]!=="@") v="@"+v; e.target.value = v; }
+    if(id==="addressState"){ v = v.toUpperCase().replace(/[^A-Z]/g,""); e.target.value = v; }
     state[id] = v; save();
     const err=$("e-"+id); if(err){ err.classList.remove("on"); e.target.removeAttribute("aria-invalid"); }
     if(id==="openTime"||id==="closeTime") $("e-time").classList.remove("on");
@@ -137,29 +188,33 @@ function syncChoices(){
   renderHours();
 }
 function syncInputs(){
-  ["shopName","slogan","ownerName","whatsapp","instagram","address","mapsLink","openTime","closeTime","barbers","extras","slug","lunchStart","lunchEnd"].forEach(id=>$(id).value=state[id]);
-  syncChoices(); renderServices(); renderMedia(); preview();
+  cepRequest?.abort();
+  $("cep").value=state.cep;
+  $("cep-status").textContent="";
+  ["shopName","slogan","ownerName","whatsapp","instagram",...addressFields,"mapsLink","openTime","closeTime","barbers","extras","slug","lunchStart","lunchEnd"].forEach(id=>$(id).value=state[id]);
+  syncChoices(); renderServices(); renderMedia();
 }
 
 /* resumo */
 function summaryItems(){
-  const svc = state.services.filter(s=>s.name.trim()).map(s=>`${s.name.trim()}${s.price?` — R$ ${s.price}`:""}${s.duration?` (${s.duration} min)`:""}`).join("\n") || "Nenhum serviço informado";
+  const svc = state.services.filter(s=>s.name.trim()).map(s=>`${s.name.trim()}${s.price?` · R$ ${s.price}`:""}${s.duration?` (${s.duration} min)`:""}`).join("\n");
+  const address = formattedAddress();
   return [
-    [1,"Identidade",`${state.shopName||"—"}\n${siteSlug()}.netlify.app\nPaleta: ${THEMES[state.theme]}${state.logo?"\nLogo na prévia":""}${state.slogan?`\n“${state.slogan}”`:""}`],
-    [3,"Contato e local",`WhatsApp: ${state.whatsapp||"—"}${state.ownerName?` (${state.ownerName})`:""}${state.instagram?`\nInstagram: ${state.instagram}`:""}${state.address?`\n${state.address}`:""}${state.mapsLink?`\n${state.mapsLink}`:""}`],
-    [5,"Agenda",`${state.days.length?hoursText():"—"}\n${state.approval==="manual"?"Você aprova cada pedido":"Confirmação automática nos horários livres"}`],
-    [7,"Serviços",svc],
-    [8,"Equipe e diferenciais",`Equipe: ${state.barbers||"a definir"}${state.amenities.length?`\nComodidades: ${state.amenities.join(", ")}`:""}${state.extras?`\nObservações: ${state.extras}`:""}`],
-    [9,"Fotos do espaço",state.photos.length?`${state.photos.length} foto(s) na prévia`:"Nenhuma foto na prévia"]
+    [1,"Barbearia",[state.shopName,state.slug && `Link desejado: ${siteSlug()}.netlify.app`,state.slogan].filter(Boolean).join("\n")],
+    [2,"Paleta do site",THEMES[state.theme]],
+    [3,"Contato",[state.ownerName,state.whatsapp && `WhatsApp: ${state.whatsapp}`,state.instagram && `Instagram: ${state.instagram}`].filter(Boolean).join("\n")],
+    [5,"Endereço",[address,state.mapsLink].filter(Boolean).join("\n")],
+    [7,"Horários",state.days.length && state.openTime && state.closeTime ? hoursText() : ""],
+    [8,"Agendamentos",state.approval==="manual"?"Você aprova cada pedido":"Confirmação automática nos horários livres"],
+    [9,"Serviços",svc],
+    [10,"Equipe e comodidades",[state.barbers,state.amenities.join(", ")].filter(Boolean).join("\n")],
+    [11,"Observações",state.extras],
+    [12,"Logo e fotos",[state.logo && "Logo neste aparelho",state.photos.length && `${state.photos.length} foto(s) neste aparelho`].filter(Boolean).join("\n")],
   ];
 }
 function renderSummary(){
-  const sec = (n,l,v,cls="")=>`<div class="sec ${cls}"><div class="sec-head"><span class="sec-title">${l}</span>${n?`<button type="button" class="link" data-jump="${n}">Alterar</button>`:""}</div><div class="sec-text">${esc(v)}</div></div>`;
-  const approval = state.approval==="manual" ? "Você aprova cada pedido" : "Confirmação automática nos horários livres";
-  const items = summaryItems();
-  const desk = sec(0,"Resumo do pedido",`Endereço do site: ${siteSlug()}.netlify.app\nPaleta: ${THEMES[state.theme]}${state.logo?"\nLogo na prévia":""}${state.photos.length?`\nFotos do espaço: ${state.photos.length}`:""}\nAgendamentos: ${approval}\nWhatsApp: ${state.whatsapp||"—"}${state.ownerName?` (${state.ownerName})`:""}${state.mapsLink?`\nMaps: ${state.mapsLink}`:""}${state.extras?`\nObservações: ${state.extras}`:""}`,"desk")
-    + `<div class="sec desk"><span class="sec-title">Corrigir alguma etapa</span><div class="chips">${items.map(([n,l])=>`<button type="button" class="chip" data-jump="${n}">${l}</button>`).join("")}</div></div>`;
-  $("summary").innerHTML = desk + items.map(([n,l,v])=>sec(n,l,v,"dup")).join("");
+  $("summary").innerHTML = summaryItems().filter(([, ,value])=>value?.trim()).map(([step,label,value])=>
+    `<div class="sec"><div class="sec-head"><span class="sec-title">${label}</span><button type="button" class="link" data-jump="${step}" aria-label="Alterar ${label}">Alterar</button></div><div class="sec-text">${esc(value)}</div></div>`).join("");
 }
 $("summary").addEventListener("click", e=>{ const b=e.target.closest("[data-jump]"); if(b){ go(+b.dataset.jump); } });
 
@@ -173,14 +228,15 @@ function validate(step){
     const n = digits(state.whatsapp).length;
     if(n<10) return fail("whatsapp","whatsapp");
   }
-  if(step===4 && state.mapsLink.trim() && !/^https?:\/\/\S+$/i.test(state.mapsLink.trim())) return fail("mapsLink","mapsLink");
-  if(step===5){
-    if(!state.days.length) return fail("days");
+  if(step===4 && state.cep && digits(state.cep).length!==8) return fail("cep","cep");
+  if(step===5 && state.mapsLink.trim() && !/^https?:\/\/\S+$/i.test(state.mapsLink.trim())) return fail("mapsLink","mapsLink");
+  if(step===6 && !state.days.length) return fail("days");
+  if(step===7){
     if(!state.openTime || !state.closeTime || state.closeTime<=state.openTime) return fail("time","closeTime");
     if(state.hoursMode==="custom" && state.days.some(d=>{const h=dayH(d); return !h.open || !h.close || h.close<=h.open;})) return fail("time");
     if(state.lunch && (!state.lunchStart || !state.lunchEnd || state.lunchEnd<=state.lunchStart)) return fail("lunch","lunchEnd");
   }
-  if(step===7){
+  if(step===9){
     state.services = state.services.filter(s=>s.confirmed || s.name.trim());
     state.services.forEach(s=>{ if(s.name.trim()) s.confirmed=true; });
     const selected = state.services.filter(s=>s.name.trim());
@@ -205,7 +261,7 @@ function render(){
   $("hero").classList.toggle("hide", state.started);
   $("wizard").classList.toggle("on", on);
   $("progress").classList.toggle("on", on);
-  $("mock").classList.toggle("on", on);
+
   $("done").classList.toggle("on", state.done);
   $("bar").style.display = state.done ? "none" : "block";
   $("prevBtn").classList.toggle("hide", !state.started);
@@ -218,13 +274,22 @@ function render(){
   }
   document.querySelectorAll(".step").forEach(el=>el.classList.toggle("on", +el.dataset.step===state.step));
   $("stepCount").textContent = `Passo ${state.step} de ${TOTAL}`;
-  $("stepName").textContent = STEP_NAMES[state.step];
+  $("stepName").textContent = STEP_NAMES[state.step-1];
   $("poleFill").style.width = (state.step/TOTAL*100)+"%";
   $("poleBar").setAttribute("aria-valuenow", state.step);
   $("nextBtn").textContent = state.step===TOTAL ? "Enviar pedido" : "Continuar";
   if(state.step===TOTAL) renderSummary();
 }
-function go(n){ state.step=n; state.done=false; save(); render(); window.scrollTo({top:0,behavior:"smooth"}); }
+function go(n){
+  state.step=n;
+  state.done=false;
+  save();
+  render();
+  const heading=document.querySelector(".step.on h2");
+  heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:"instant"});
+}
 
 async function submitBriefing(payload){
   const response = await fetch('/.netlify/functions/briefing', {
@@ -236,9 +301,9 @@ async function submitBriefing(payload){
   return token;
 }
 function buildPayload(){
-  const {shopName,slogan,theme,ownerName,instagram,address,mapsLink,days,approval,services,barbers,amenities,extras} = state;
+  const {shopName,slogan,theme,ownerName,instagram,mapsLink,days,approval,services,barbers,amenities,extras} = state;
   return {
-    shopName,slogan,theme,ownerName,instagram,address,mapsLink,approval,barbers,amenities,extras,
+    shopName,slogan,theme,ownerName,instagram,address:formattedAddress(),mapsLink,approval,barbers,amenities,extras,
     whatsapp:digits(state.whatsapp), preferredSlug:siteSlug(),
     hours:days.map(day=>({day,...dayH(day)})),
     lunch:state.lunch ? {start:state.lunchStart,end:state.lunchEnd} : null,
@@ -248,7 +313,7 @@ function buildPayload(){
 }
 
 $("nextBtn").onclick = async ()=>{
-  if(!state.started){ state.started=true; state.step=1; save(); render(); return; }
+  if(!state.started){ state.started=true; go(1); return; }
   if(!validate(state.step)) return;
   if(state.step<TOTAL){ go(state.step+1); return; }
   const btn=$("nextBtn"); btn.disabled=true; btn.classList.add("loading"); $("poleBar").classList.add("busy"); btn.textContent="Enviando…"; $("e-submit").classList.remove("on");
@@ -284,7 +349,7 @@ const dayH = d => state.dayHours[d] || {open:state.openTime, close:state.closeTi
 function hoursText(){
   const lunch = state.lunch ? `Almoço ${state.lunchStart} às ${state.lunchEnd}` : "";
   if(state.hoursMode==="custom") return state.days.map(d=>`${d} ${dayH(d).open}–${dayH(d).close}`).join("\n") + (lunch?"\n"+lunch:"");
-  return `${state.days.join(", ")}, das ${state.openTime||"09:00"} às ${state.closeTime||"20:00"}` + (lunch?`, ${lunch.toLowerCase()}`:"");
+  return `${state.days.join(", ")}, das ${state.openTime} às ${state.closeTime}` + (lunch?`, ${lunch.toLowerCase()}`:"");
 }
 function renderHours(){
   const c = state.hoursMode==="custom";
@@ -332,7 +397,6 @@ $("photoFile").addEventListener("change", async e=>{
   save(); renderMedia();
 });
 document.querySelectorAll(".skip").forEach(b=>b.onclick=()=>go(state.step+1));
-$("mockToggle").onclick = ()=>{ const c=$("mock").classList.toggle("collapsed"); $("mockToggle").textContent = c ? "Mostrar" : "Ocultar"; };
 
 document.addEventListener("pointerdown", e=>{
   const b = e.target.closest(".btn,.primary-sm,.chip,.card,.add,.mini");

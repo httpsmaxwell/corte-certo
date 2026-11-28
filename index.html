@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0b0c0d" />
+<meta name="theme-color" content="#f6f5ef" />
 <title>CorteCerto — Configure o site da sua barbearia</title>
 <link rel="stylesheet" href="css/intake.css">
 </head>
-<body data-theme="green">
+<body>
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="brand-badge">C</span>CorteCerto</div>
@@ -15,23 +15,8 @@
   </header>
 
   <div class="progress" id="progress">
-    <div class="progress-meta"><span id="stepCount">Passo 1 de 6</span><b id="stepName">Identidade</b></div>
-    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
-  </div>
-
-  <div class="mock" id="mock">
-    <div class="mock-bar"><span class="mock-url" id="pUrl">sua-barbearia.netlify.app</span><span id="pTheme">Grafite + Marfim</span><button type="button" class="ghost mock-toggle" id="mockToggle">Ocultar</button></div>
-    <div class="mock-body">
-      <div><img id="pLogo" class="mock-logo" alt="" hidden><div class="mock-name" id="pName">Sua barbearia</div><div class="mock-slogan" id="pSlogan">Seu site oficial com agenda online</div></div>
-      <span class="pill" id="pHours">09:00 – 20:00</span>
-    </div>
-    <div class="mock-extra">
-      <img id="pCover" class="mock-cover" alt="" hidden>
-      <div class="mock-info" id="pInfo"></div>
-      <ul class="mock-svc" id="pSvc"></ul>
-      <div class="mock-team" id="pTeam"></div>
-      <div class="mock-ctas"><div class="mock-cta">Agendar horário</div><div class="mock-cta ghost" id="pWa">WhatsApp</div></div>
-    </div>
+    <div class="progress-meta"><span id="stepCount">Passo 1 de 13</span><b id="stepName">Identidade</b></div>
+    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="13" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
   </div>
 
   <section class="hero" id="hero">
@@ -48,7 +33,7 @@
 
   <form class="wizard" id="wizard" novalidate autocomplete="off">
     <div class="step" data-step="1">
-      <div><h2>Nome e frase</h2><p class="sub">Veja a prévia ganhando forma.</p></div>
+      <div><h2>Nome e frase</h2><p class="sub">Informe o nome que vai aparecer no site.</p></div>
       <div class="field">
         <label for="shopName">Nome da barbearia *</label>
         <input type="text" id="shopName" placeholder="Ex.: Barbearia Estúdio Norte" maxlength="60" />
@@ -71,18 +56,12 @@
     </div>
 
     <div class="step" data-step="2">
-      <div><h2>Logo e cores</h2><p class="sub">Tudo opcional.</p></div>
-      <div class="field">
-        <span class="label">Logo (opcional)</span>
-        <p class="hint">A imagem fica só na prévia. Combinamos o envio pelo WhatsApp.</p>
-        <div class="media" id="logoBox"></div>
-        <input type="file" id="logoFile" accept="image/*" hidden />
-      </div>
+      <div><h2>Cores do seu site</h2><p class="sub">Escolha a paleta que combina com sua barbearia.</p></div>
       <div class="field">
         <span class="label">Paleta de cores</span>
         <div class="cards" id="themes">
           <button type="button" class="card" data-v="green"><div class="card-top"><span class="card-title">Verde garrafa e marfim</span><span class="sw"><i style="background:#0a1210"></i><i style="background:#e8e1cc"></i></span></div><span class="card-desc">Tradicional e acolhedor, com ar de barbearia clássica</span></button>
-          <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#0b0c0d"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
+          <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#f6f5ef"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
           <button type="button" class="card" data-v="gold"><div class="card-top"><span class="card-title">Preto e ouro fosco</span><span class="sw"><i style="background:#0e0d0b"></i><i style="background:#cfa856"></i></span></div><span class="card-desc">Clássico de barbearia, com toque quente</span></button>
           <button type="button" class="card" data-v="mono"><div class="card-top"><span class="card-title">Chumbo e prata</span><span class="sw"><i style="background:#0f1012"></i><i style="background:#cfd5dc"></i></span></div><span class="card-desc">Minimalista, com foco no conteúdo</span></button>
         </div>
@@ -103,8 +82,28 @@
     </div>
 
     <div class="step" data-step="4">
-      <div><h2>Endereço</h2><p class="sub">Para os clientes chegarem até o espaço.</p></div>
-      <div class="field"><label for="address">Endereço e bairro</label><input type="text" id="address" placeholder="Rua / Av., número, bairro — Manaus/AM" /></div>
+      <div><h2>Qual é o CEP?</h2><p class="sub">Com o CEP, podemos preencher parte do endereço.</p></div>
+      <div class="field">
+        <label for="cep">CEP da barbearia</label>
+        <input type="text" id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" aria-describedby="cep-status">
+        <p class="hint" id="cep-status" role="status"></p>
+        <span class="err" id="e-cep">Informe os oito dígitos ou prossiga com o preenchimento manual.</span>
+      </div>
+      <button type="button" class="link manual-address" id="manual-address">Preencher endereço manualmente</button>
+    </div>
+
+    <div class="step" data-step="5">
+      <div><h2>Endereço da barbearia</h2><p class="sub">Confira os campos e complete o número.</p></div>
+      <div class="field"><label for="street">Rua ou avenida</label><input type="text" id="street" maxlength="125" autocomplete="address-line1"></div>
+      <div class="row compact-address">
+        <div class="field"><label for="addressNumber">Número</label><input type="text" id="addressNumber" maxlength="16" placeholder="Ex.: 125 ou s/n"></div>
+        <div class="field"><label for="neighborhood">Bairro</label><input type="text" id="neighborhood" maxlength="42"></div>
+      </div>
+      <div class="row compact-address">
+        <div class="field"><label for="city">Cidade</label><input type="text" id="city" maxlength="42" autocomplete="address-level2"></div>
+        <div class="field field-state"><label for="addressState">UF</label><input type="text" id="addressState" maxlength="2" autocomplete="address-level1" autocapitalize="characters" placeholder="AM"></div>
+      </div>
+      <div class="field"><label for="addressExtra">Complemento (opcional)</label><input type="text" id="addressExtra" maxlength="42" autocomplete="address-line2"></div>
       <div class="field">
         <label for="mapsLink">Link do Google Maps (opcional)</label>
         <input type="url" id="mapsLink" placeholder="Cole o link de compartilhar do Maps" />
@@ -112,8 +111,8 @@
       </div>
     </div>
 
-    <div class="step" data-step="5">
-      <div><h2>Dias e horários</h2><p class="sub">Informe os horários de atendimento.</p></div>
+    <div class="step" data-step="6">
+      <div><h2>Dias de atendimento</h2><p class="sub">Marque os dias em que a barbearia abre.</p></div>
       <div class="field">
         <span class="label" id="daysLabel">Dias de atendimento</span>
         <div class="chips days" id="days" role="group" aria-labelledby="daysLabel">
@@ -121,6 +120,10 @@
         </div>
         <span class="err" id="e-days">Escolha pelo menos um dia de atendimento.</span>
       </div>
+    </div>
+
+    <div class="step" data-step="7">
+      <div><h2>Horários de atendimento</h2><p class="sub">Informe quando a barbearia abre e fecha.</p></div>
       <div class="row">
         <div class="field"><label for="openTime">Abre às</label><input type="time" id="openTime" /></div>
         <div class="field"><label for="closeTime">Fecha às</label><input type="time" id="closeTime" /></div>
@@ -141,7 +144,7 @@
       <div class="list" id="dayRows" style="display:none"></div>
     </div>
 
-    <div class="step" data-step="6">
+    <div class="step" data-step="8">
       <div><h2>Agendamentos</h2><p class="sub">Como você quer receber os pedidos de horário?</p></div>
       <div class="field">
         <span class="label">Como confirmar os agendamentos?</span>
@@ -152,7 +155,7 @@
       </div>
     </div>
 
-    <div class="step" data-step="7">
+    <div class="step" data-step="9">
       <div><h2>Serviços e preços</h2><p class="sub">Confirme cada item para manter a lista compacta. Informe os valores atuais.</p></div>
       <div class="field" id="quickWrap">
         <span class="label">Adicionar rápido</span>
@@ -164,7 +167,7 @@
       <button type="button" class="add" id="addSvc">+ Adicionar outro serviço</button>
     </div>
 
-    <div class="step" data-step="8">
+    <div class="step" data-step="10">
       <div class="step-head"><div><h2>Equipe e comodidades</h2><p class="sub">Tudo opcional, mas deixa o site mais completo.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="barbers">Profissionais que atendem</label><input type="text" id="barbers" placeholder="Ex.: Só eu, ou os nomes dos barbeiros" /></div>
       <div class="field">
@@ -173,19 +176,29 @@
           <button type="button" class="chip" data-v="Ar-condicionado">Ar-condicionado</button><button type="button" class="chip" data-v="Wi-Fi">Wi-Fi</button><button type="button" class="chip" data-v="Pix e cartão">Pix e cartão</button><button type="button" class="chip" data-v="Estacionamento">Estacionamento</button><button type="button" class="chip" data-v="Café e bebidas">Café e bebidas</button>
         </div>
       </div>
+    </div>
+
+    <div class="step" data-step="11">
+      <div class="step-head"><div><h2>Observações</h2><p class="sub">Conte se precisa de algo específico.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="extras">Quer algo específico no site?</label><textarea id="extras" placeholder="Ex.: clube mensal, aviso de tolerância de atraso, uma foto específica"></textarea></div>
     </div>
 
-    <div class="step" data-step="9">
-      <div class="step-head"><div><h2>Fotos do espaço</h2><p class="sub">Opcional. Você pode pular e combinar o envio das fotos depois.</p></div><button type="button" class="link skip">Pular etapa</button></div>
+    <div class="step" data-step="12">
+      <div class="step-head"><div><h2>Logo e fotos</h2><p class="sub">Opcional. As imagens ficam neste aparelho.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field">
-        <span class="label">Fotos para a prévia (opcional, até 4)</span>
+        <span class="label">Logo (opcional)</span>
+        <p class="hint">A miniatura fica neste aparelho. Combinamos o envio pelo WhatsApp.</p>
+        <div class="media" id="logoBox"></div>
+        <input type="file" id="logoFile" accept="image/*" hidden />
+      </div>
+      <div class="field">
+        <span class="label">Fotos do espaço (até 4)</span>
         <div class="media" id="photoBox"></div>
         <input type="file" id="photoFile" accept="image/*" multiple hidden />
       </div>
     </div>
 
-    <div class="step" data-step="10">
+    <div class="step" data-step="13">
       <div><h2>Revise e envie</h2><p class="sub">Confira os dados antes de pedir a montagem do site.</p></div>
       <div class="folio" id="summary"></div>
       <div class="note"><strong>Teste grátis por 30 dias.</strong> Valores e planos serão informados antes de qualquer assinatura.</div>
