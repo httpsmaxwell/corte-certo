@@ -11,24 +11,48 @@
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="brand-badge">C</span>CorteCerto</div>
-    <button type="button" class="ghost" id="resetBtn">Recomeçar</button>
+    <button type="button" class="ghost" id="resetBtn" hidden>Recomeçar</button>
   </header>
 
   <div class="progress" id="progress">
-    <div class="progress-meta"><span id="stepCount">Passo 1 de 13</span><b id="stepName">Identidade</b></div>
-    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="13" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
+    <div class="progress-meta"><span id="stepCount">Passo 1 de 12</span><b id="stepName">Identidade</b></div>
+    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="12" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
   </div>
 
   <section class="hero" id="hero">
-    <h1>Um site com a cara da sua barbearia.</h1>
-    <p class="lead">Envie os dados da sua barbearia. Eu preparo seu site e aviso pelo WhatsApp quando estiver pronto.</p>
-    <ul class="checks">
-      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Endereço próprio com o nome da sua barbearia</li>
-      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Serviços, horários, localização e WhatsApp organizados para o celular</li>
-      <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Montagem do site feita para sua barbearia</li>
+    <div class="hero-intro">
+      <h1>Um site com a cara da sua barbearia.</h1>
+      <p class="lead">Envie os dados da sua barbearia. Eu preparo seu site e aviso pelo WhatsApp quando estiver pronto.</p>
+      <button type="button" class="btn main" id="startBtn">Preencher dados da barbearia</button>
+      <p class="hint" id="resumeHint" hidden></p>
+    </div>
+    <!-- Ícones Lucide (https://lucide.dev/license), licença ISC.
+      Copyright (c) 2026 Lucide Icons and Contributors
+      Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+      THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+    -->
+    <ul class="hero-benefits">
+      <li>
+        <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.54 15H17a2 2 0 0 0-2 2v4.54M7 3.34V5a3 3 0 0 0 3 3v0a2 2 0 0 1 2 2v0c0 1.1.9 2 2 2v0a2 2 0 0 0 2-2v0c0-1.1.9-2 2-2h3.17M11 21.95V18a2 2 0 0 0-2-2v0a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05"/><circle cx="12" cy="12" r="10"/></svg></span>
+        <span>Endereço próprio com o nome da sua barbearia</span>
+      </li>
+      <li>
+        <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 2v4m8-4v4M3 10h18m-13 5h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg></span>
+        <span>Serviços, horários, localização e WhatsApp organizados para o celular</span>
+      </li>
+      <li>
+        <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></svg></span>
+        <span>Montagem do site feita para sua barbearia</span>
+      </li>
     </ul>
-    <div class="note"><strong>30 dias grátis, sem compromisso.</strong> Os planos depois do teste ainda estão sendo definidos e serão combinados com você antes de qualquer cobrança. </div>
-    <a class="btn" id="tracking-recent" hidden>Voltar ao meu último pedido</a>
+    <div class="trial-card">
+      <p class="trial-title">
+        <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7m-7-4H7.5a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8Zm0 0h4.5a2.5 2.5 0 0 0 0-5C13 3 12 8 12 8Z"/></svg></span>
+        <strong>30 dias grátis</strong>
+      </p>
+      <p>Você será informado do valor antes de decidir se quer continuar.</p>
+    </div>
+    <a id="tracking-recent" hidden><svg class="hero-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.7-3M3 7v5h5m4-4v4l2 2"/></svg>Voltar ao meu último pedido</a>
   </section>
 
   <form class="wizard" id="wizard" novalidate autocomplete="off">
@@ -61,7 +85,7 @@
         <span class="label">Paleta de cores</span>
         <div class="cards" id="themes">
           <button type="button" class="card" data-v="green"><div class="card-top"><span class="card-title">Verde garrafa e marfim</span><span class="sw"><i style="background:#0a1210"></i><i style="background:#e8e1cc"></i></span></div><span class="card-desc">Tradicional e acolhedor, com ar de barbearia clássica</span></button>
-          <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#f6f5ef"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
+          <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#24231f"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
           <button type="button" class="card" data-v="gold"><div class="card-top"><span class="card-title">Preto e ouro fosco</span><span class="sw"><i style="background:#0e0d0b"></i><i style="background:#cfa856"></i></span></div><span class="card-desc">Clássico de barbearia, com toque quente</span></button>
           <button type="button" class="card" data-v="mono"><div class="card-top"><span class="card-title">Chumbo e prata</span><span class="sw"><i style="background:#0f1012"></i><i style="background:#cfd5dc"></i></span></div><span class="card-desc">Minimalista, com foco no conteúdo</span></button>
         </div>
@@ -82,18 +106,14 @@
     </div>
 
     <div class="step" data-step="4">
-      <div><h2>Qual é o CEP?</h2><p class="sub">Com o CEP, podemos preencher parte do endereço.</p></div>
+      <div><h2>Endereço da barbearia</h2><p class="sub">Digite o CEP para preencher o endereço ou informe os dados abaixo.</p></div>
       <div class="field">
-        <label for="cep">CEP da barbearia</label>
+        <label for="cep">CEP da barbearia (opcional)</label>
         <input type="text" id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" aria-describedby="cep-status">
         <p class="hint" id="cep-status" role="status"></p>
         <span class="err" id="e-cep">Informe os oito dígitos ou prossiga com o preenchimento manual.</span>
       </div>
-      <button type="button" class="link manual-address" id="manual-address">Preencher endereço manualmente</button>
-    </div>
-
-    <div class="step" data-step="5">
-      <div><h2>Endereço da barbearia</h2><p class="sub">Confira os campos e complete o número.</p></div>
+      <button type="button" class="link manual-address" id="manual-address">Não sei o CEP</button>
       <div class="field"><label for="street">Rua ou avenida</label><input type="text" id="street" maxlength="125" autocomplete="address-line1"></div>
       <div class="row compact-address">
         <div class="field"><label for="addressNumber">Número</label><input type="text" id="addressNumber" maxlength="16" placeholder="Ex.: 125 ou s/n"></div>
@@ -111,7 +131,7 @@
       </div>
     </div>
 
-    <div class="step" data-step="6">
+    <div class="step" data-step="5">
       <div><h2>Dias de atendimento</h2><p class="sub">Marque os dias em que a barbearia abre.</p></div>
       <div class="field">
         <span class="label" id="daysLabel">Dias de atendimento</span>
@@ -122,7 +142,7 @@
       </div>
     </div>
 
-    <div class="step" data-step="7">
+    <div class="step" data-step="6">
       <div><h2>Horários de atendimento</h2><p class="sub">Informe quando a barbearia abre e fecha.</p></div>
       <div class="row">
         <div class="field"><label for="openTime">Abre às</label><input type="time" id="openTime" /></div>
@@ -144,7 +164,7 @@
       <div class="list" id="dayRows" style="display:none"></div>
     </div>
 
-    <div class="step" data-step="8">
+    <div class="step" data-step="7">
       <div><h2>Agendamentos</h2><p class="sub">Como você quer receber os pedidos de horário?</p></div>
       <div class="field">
         <span class="label">Como confirmar os agendamentos?</span>
@@ -155,10 +175,10 @@
       </div>
     </div>
 
-    <div class="step" data-step="9">
+    <div class="step" data-step="8">
       <div><h2>Serviços e preços</h2><p class="sub">Confirme cada item para manter a lista compacta. Informe os valores atuais.</p></div>
       <div class="field" id="quickWrap">
-        <span class="label">Adicionar rápido</span>
+        <span class="label">Sugestões de nomes</span>
         <div class="chips" id="quick"></div>
       </div>
       <div class="list" id="confirmed" style="display:none"></div>
@@ -167,7 +187,7 @@
       <button type="button" class="add" id="addSvc">+ Adicionar outro serviço</button>
     </div>
 
-    <div class="step" data-step="10">
+    <div class="step" data-step="9">
       <div class="step-head"><div><h2>Equipe e comodidades</h2><p class="sub">Tudo opcional, mas deixa o site mais completo.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="barbers">Profissionais que atendem</label><input type="text" id="barbers" placeholder="Ex.: Só eu, ou os nomes dos barbeiros" /></div>
       <div class="field">
@@ -178,12 +198,12 @@
       </div>
     </div>
 
-    <div class="step" data-step="11">
+    <div class="step" data-step="10">
       <div class="step-head"><div><h2>Observações</h2><p class="sub">Conte se precisa de algo específico.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="extras">Quer algo específico no site?</label><textarea id="extras" placeholder="Ex.: clube mensal, aviso de tolerância de atraso, uma foto específica"></textarea></div>
     </div>
 
-    <div class="step" data-step="12">
+    <div class="step" data-step="11">
       <div class="step-head"><div><h2>Logo e fotos</h2><p class="sub">Opcional. As imagens ficam neste aparelho.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field">
         <span class="label">Logo (opcional)</span>
@@ -198,7 +218,7 @@
       </div>
     </div>
 
-    <div class="step" data-step="13">
+    <div class="step" data-step="12">
       <div><h2>Revise e envie</h2><p class="sub">Confira os dados antes de pedir a montagem do site.</p></div>
       <div class="folio" id="summary"></div>
       <div class="note"><strong>Teste grátis por 30 dias.</strong> Valores e planos serão informados antes de qualquer assinatura.</div>
@@ -207,7 +227,7 @@
   </form>
 
   <section class="done" id="done">
-    <div><h2>Dados da barbearia recebidos.</h2><p class="sub">Vou entrar em contato pelo WhatsApp para preparar seu site.</p></div>
+    <div class="done-heading"><h2>Dados da barbearia recebidos.</h2><p class="sub">Vou entrar em contato pelo WhatsApp para preparar seu site.</p></div>
 
     <ol class="next">
       <li><b>Recebemos seu pedido.</b><span>Tudo o que você preencheu já está com a gente.</span></li>
@@ -216,7 +236,7 @@
     </ol>
     <p class="hint">Planos e valores depois dos 30 dias serão combinados com calma.</p>
     <div class="btn-row">
-      <a class="btn main" id="tracking-open" hidden>Acompanhar meu site</a>
+      <a class="btn" id="tracking-open" hidden>Acompanhar meu site</a>
       <button type="button" class="btn" id="tracking-copy" hidden>Copiar link privado</button>
       <button type="button" class="btn" id="reviewBtn">Voltar ao início</button>
     </div>
@@ -224,9 +244,9 @@
   </section>
 </div>
 
-<div class="bar" id="bar"><div class="bar-in">
-  <button type="button" class="btn hide" id="prevBtn">Voltar</button>
-  <button type="button" class="btn main" id="nextBtn">Preencher dados da barbearia</button>
+<div class="bar" id="bar" hidden><div class="bar-in">
+  <button type="button" class="btn" id="prevBtn">Voltar</button>
+  <button type="button" class="btn main" id="nextBtn">Continuar</button>
 </div>
   <div class="bar-hint" id="barHint" hidden>Suas respostas ficam salvas neste aparelho.</div>
 </div>
