@@ -3,7 +3,7 @@ import {isTrackingToken, trackingUrl} from './briefing-tracking.js';
 const KEY = "cortecerto_intake_v1";
 const STEP_NAMES = ["Nome e frase","Paleta","Contato","Endereço","Dias","Horários","Agendamentos","Serviços","Equipe","Observações","Logo e fotos","Revisão"];
 const TOTAL = STEP_NAMES.length;
-const THEMES = {green:"Verde garrafa e marfim", ivory:"Grafite e marfim", gold:"Preto e ouro fosco", mono:"Chumbo e prata"};
+const THEMES = {green:"Verde garrafa e marfim", ivory:"Grafite e marfim", gold:"Preto e ouro fosco", mono:"Chumbo e prata", later:"A definir"};
 const QUICK = ["Corte","Barba","Corte e barba","Sobrancelha","Pezinho"];
 const emptyService = (name = "") => ({name,price:"",duration:"",confirmed:false});
 const $ = id => document.getElementById(id);
@@ -41,8 +41,13 @@ let showCover = state.started && !state.done;
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch{} }
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const slug = t => (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"") || "sua-barbearia";
-const siteSlug = () => slug(state.slug || state.shopName).slice(0,63).replace(/-+$/g,"");
+const slug = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,63);
+const cleanSlug = text => slug(text).replace(/-+$/,"");
+const suggestedSlug = () => cleanSlug(state.shopName);
+const siteSlug = () => cleanSlug(state.slug) || suggestedSlug() || "sua-barbearia";
+function syncSlugInput(){
+  $("slug").value = cleanSlug(state.slug) || suggestedSlug();
+}
 const digits = s => String(s||"").replace(/\D/g,"");
 const maskCep = (value) => digits(value).slice(0,8).replace(/^(\d{5})(\d)/, "$1-$2");
 let cepRequest;
@@ -135,8 +140,38 @@ function maskPhone(v){
 
 /* serviços */
 const meta = s => [s.price && `R$ ${s.price}`, s.duration && `${s.duration} min`].filter(Boolean).join(" · ") || "Valor e tempo a definir";
-const validService = ({name,price,duration}) => name.trim() && name.length <= 100 && price !== "" &&
-  Number.isFinite(Number(price)) && Number(price) >= 0 && Number.isInteger(Number(duration)) && Number(duration) >= 5 && Number(duration) <= 1440;
+function serviceErrors({name,price,duration}){
+  return [
+    ["name", !name.trim() ? "Informe o nome." : name.length > 100 ? "Use até 100 caracteres." : ""],
+    ["price", price === "" ? "Informe o preço." : !Number.isFinite(Number(price)) || Number(price) < 0 ? "Informe um valor a partir de R$ 0." : ""],
+    ["duration", duration === "" ? "Informe a duração." : !Number.isInteger(Number(duration)) || Number(duration) < 5 || Number(duration) > 1440 ? "Use de 5 a 1.440 minutos." : ""],
+  ].filter(([,message])=>message);
+}
+function serviceAlert(message){
+  const alert=$("e-services");
+  alert.textContent=message;
+  return fail("services");
+}
+function showServiceErrors(errors){
+  if(errors.some(({index})=>state.services[index].confirmed)){
+    for(const {index} of errors) state.services[index].confirmed=false;
+    renderServices();
+  }
+  const firstError=errors[0];
+  const firstEditor=$(`service-${firstError.index}-${firstError.fields[0][0]}`);
+  for(const {index,fields} of errors){
+    for(const [field,message] of fields){
+      const input=$(`service-${index}-${field}`);
+      if (!input) continue;
+      input.setAttribute("aria-invalid","true");
+      $(`service-${index}-${field}-error`).textContent=message;
+    }
+  }
+  firstEditor?.focus();
+  const {name}=state.services[firstError.index];
+  const message=firstError.fields.map(([,issue])=>issue).join(" ");
+  return serviceAlert(name.trim() ? `${name.trim()}: ${message}` : message);
+}
 function renderServices(){
   const ok = $("confirmed"), ed = $("editing");
   const list = state.services.map((s,i)=>({s,i}));
@@ -148,10 +183,10 @@ function renderServices(){
     ${state.services.length>1?`<button type="button" class="mini del" data-del="${i}" aria-label="Remover ${esc(s.name)}">Remover</button>`:""}</div></div>`).join("");
   ed.innerHTML = open.map(({s,i})=>`
     <div class="edit">
-      <div class="field"><label>Nome do serviço</label><input type="text" data-f="name" data-i="${i}" value="${esc(s.name)}" placeholder="Ex.: Corte e barba" /></div>
+      <div class="field"><label for="service-${i}-name">Nome do serviço</label><input id="service-${i}-name" type="text" maxlength="100" data-f="name" data-i="${i}" value="${esc(s.name)}" placeholder="Ex.: Corte e barba" aria-describedby="service-${i}-name-error" /><span class="service-error" id="service-${i}-name-error"></span></div>
       <div class="row">
-        <div class="field"><label>Preço (R$)</label><input type="number" inputmode="decimal" min="0" step="0.5" data-f="price" data-i="${i}" value="${esc(s.price)}" placeholder="50" /></div>
-        <div class="field"><label>Duração (min)</label><input type="number" inputmode="numeric" min="5" step="5" data-f="duration" data-i="${i}" value="${esc(s.duration)}" placeholder="45" /></div>
+        <div class="field"><label for="service-${i}-price">Preço (R$)</label><input id="service-${i}-price" type="number" inputmode="decimal" min="0" step="0.01" data-f="price" data-i="${i}" value="${esc(s.price)}" aria-describedby="service-${i}-price-example service-${i}-price-error" /><span class="hint" id="service-${i}-price-example">Exemplo: R$ 50,00</span><span class="service-error" id="service-${i}-price-error"></span></div>
+        <div class="field"><label for="service-${i}-duration">Duração (min)</label><input id="service-${i}-duration" type="number" inputmode="numeric" min="5" max="1440" step="1" data-f="duration" data-i="${i}" value="${esc(s.duration)}" aria-describedby="service-${i}-duration-example service-${i}-duration-error" /><span class="hint" id="service-${i}-duration-example">Exemplo: 45 min</span><span class="service-error" id="service-${i}-duration-error"></span></div>
       </div>
       <div class="acts"><button type="button" class="primary-sm" data-ok="${i}">Confirmar serviço</button>
       ${state.services.length>1?`<button type="button" class="mini del" data-del="${i}">Remover</button>`:""}</div>
@@ -169,7 +204,8 @@ document.addEventListener("click", e=>{
   else if(d.del!==undefined) state.services.splice(+d.del,1);
   else if(d.ok!==undefined){
     const service=state.services[+d.ok];
-    if(!validService(service)) { fail("services"); return; }
+    const fields=serviceErrors(service);
+    if(fields.length) { showServiceErrors([{index:+d.ok,fields}]); return; }
     service.confirmed=true;
   }
   else if(d.q){
@@ -184,6 +220,9 @@ document.addEventListener("click", e=>{
 $("editing").addEventListener("input", e=>{
   const f=e.target.dataset.f; if(!f) return;
   state.services[+e.target.dataset.i][f]=e.target.value; save();
+  e.target.removeAttribute("aria-invalid");
+  $(e.target.id+"-error").textContent="";
+  $("e-services").classList.remove("on");
 });
 $("addSvc").onclick = ()=>{ state.services.push(emptyService()); save(); renderServices(); $("editing").querySelector(`[data-i="${state.services.length-1}"][data-f="name"]`).focus(); };
 
@@ -192,15 +231,17 @@ $("addSvc").onclick = ()=>{ state.services.push(emptyService()); save(); renderS
   $(id).addEventListener("input", e=>{
     let v = e.target.value;
     if(id==="whatsapp"){ v = maskPhone(v); e.target.value = v; }
-    if(id==="slug"){ v = v.toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").slice(0,40); e.target.value = v; }
+    if(id==="slug"){ v = slug(v); if(e.target.value !== v) e.target.value = v; }
     if(id==="instagram"){ v = v.replace(/\s/g,""); if(v && v[0]!=="@") v="@"+v; e.target.value = v; }
     if(id==="addressState"){ v = v.toUpperCase().replace(/[^A-Z]/g,""); e.target.value = v; }
     state[id] = v; save();
+    if(id==="shopName" && !cleanSlug(state.slug)) syncSlugInput();
     const err=$("e-"+id); if(err){ err.classList.remove("on"); e.target.removeAttribute("aria-invalid"); }
     if(id==="openTime"||id==="closeTime") $("e-time").classList.remove("on");
     if(id.startsWith("lunch")) $("e-lunch").classList.remove("on");
   });
 });
+$("slug").addEventListener("blur", syncSlugInput);
 
 /* grupos de escolha */
 function pick(groupId, key, multi){
@@ -219,7 +260,7 @@ $("sloganChips").addEventListener("click", e=>{
   state.slogan=b.dataset.v; $("slogan").value=state.slogan; save();
 });
 function showPalette(){
-  const theme = state.started && !showCover && !state.done && state.step === 2 && Object.hasOwn(THEMES,state.theme) ? state.theme : "";
+  const theme = state.started && !showCover && !state.done && state.step === 2 && state.theme !== "later" && Object.hasOwn(THEMES,state.theme) ? state.theme : "";
   if (theme) document.body.dataset.palette = theme;
   else delete document.body.dataset.palette;
 }
@@ -236,6 +277,7 @@ function syncInputs(){
   $("cep").value=state.cep;
   $("cep-status").textContent="";
   ["shopName","slogan","ownerName","whatsapp","instagram",...addressFields,"mapsLink","openTime","closeTime","barbers","extras","slug","lunchStart","lunchEnd"].forEach(id=>$(id).value=state[id]);
+  syncSlugInput();
   syncChoices(); renderServices(); renderMedia();
 }
 
@@ -244,7 +286,7 @@ function summaryItems(){
   const svc = state.services.filter(s=>s.name.trim()).map(s=>`${s.name.trim()}${s.price?` · R$ ${s.price}`:""}${s.duration?` (${s.duration} min)`:""}`).join("\n");
   const address = formattedAddress();
   return [
-    [1,"Barbearia",[state.shopName,state.slug && `Link desejado: ${siteSlug()}.netlify.app`,state.slogan].filter(Boolean).join("\n")],
+    [1,"Barbearia",[state.shopName,state.shopName.trim() && `Link desejado: ${siteSlug()}.netlify.app`,state.slogan].filter(Boolean).join("\n")],
     [2,"Paleta do site",THEMES[state.theme]],
     [3,"Contato",[state.ownerName,state.whatsapp && `WhatsApp: ${state.whatsapp}`,state.instagram && `Instagram: ${state.instagram}`].filter(Boolean).join("\n")],
     [4,"Endereço",[address,state.mapsLink].filter(Boolean).join("\n")],
@@ -288,11 +330,13 @@ function validate(step){
     if(state.lunch && (!state.lunchStart || !state.lunchEnd || state.lunchEnd<=state.lunchStart)) return fail("lunch","lunchEnd");
   }
   if(step===8){
-    const selected = state.services.filter(({name,price,duration})=>name.trim() || price || duration);
-    if(!selected.length || selected.length > 30 || selected.some(service=>!validService(service))){
-      return fail("services");
-    }
-    state.services=selected.map(service=>({...service,confirmed:true}));
+    document.querySelectorAll(".service-error").forEach(error=>error.textContent="");
+    const selected = state.services.map((service,index)=>({service,index})).filter(({service:{name,price,duration}})=>name.trim() || price || duration);
+    if(!selected.length) return serviceAlert("Adicione ao menos um serviço.");
+    if(selected.length > 30) return serviceAlert("Adicione até 30 serviços.");
+    const errors=selected.map(({service,index})=>({index,fields:serviceErrors(service)})).filter(({fields})=>fields.length);
+    if(errors.length) return showServiceErrors(errors);
+    state.services=selected.map(({service})=>({...service,confirmed:true}));
     save(); renderServices();
   }
   return true;
@@ -360,7 +404,7 @@ async function submitBriefing(payload){
 function buildPayload(){
   const {shopName,slogan,theme,ownerName,instagram,mapsLink,days,approval,services,barbers,amenities,extras} = state;
   return {
-    shopName,slogan,theme,ownerName,instagram,address:formattedAddress(),mapsLink,approval,barbers,amenities,extras,
+    shopName,slogan,theme:theme==="later" ? THEMES.later : theme,ownerName,instagram,address:formattedAddress(),mapsLink,approval,barbers,amenities,extras,
     whatsapp:digits(state.whatsapp), preferredSlug:siteSlug(),
     hours:days.map(day=>({day,...dayH(day)})),
     lunch:state.lunch ? {start:state.lunchStart,end:state.lunchEnd} : null,

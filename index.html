@@ -66,7 +66,7 @@
       <div class="field">
         <label for="slug">Nome desejado para o link</label>
         <div class="slugbox"><input type="text" id="slug" maxlength="63" autocapitalize="none" /><span>.netlify.app</span></div>
-        <span class="hint">Deixe vazio para usar o nome da barbearia. Só letras, números e hífen. Confirmamos se está disponível antes de publicar.</span>
+        <span class="hint">Sugerimos um endereço a partir do nome. Você pode editar ou apagar para voltar à sugestão. Confirmamos a disponibilidade antes de publicar.</span>
       </div>
       <div class="field">
         <label for="slogan">Frase de apresentação</label>
@@ -88,6 +88,7 @@
           <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#24231f"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
           <button type="button" class="card" data-v="gold"><div class="card-top"><span class="card-title">Preto e ouro fosco</span><span class="sw"><i style="background:#0e0d0b"></i><i style="background:#cfa856"></i></span></div><span class="card-desc">Clássico de barbearia, com toque quente</span></button>
           <button type="button" class="card" data-v="mono"><div class="card-top"><span class="card-title">Chumbo e prata</span><span class="sw"><i style="background:#0f1012"></i><i style="background:#cfd5dc"></i></span></div><span class="card-desc">Minimalista, com foco no conteúdo</span></button>
+          <button type="button" class="card palette-later" data-v="later"><span class="card-title">Definir cores depois</span><span class="card-desc">Você pode combinar a paleta pelo WhatsApp quando formos montar o site.</span></button>
         </div>
       </div>
     </div>
@@ -183,7 +184,7 @@
       </div>
       <div class="list" id="confirmed" style="display:none"></div>
       <div class="cards" id="editing"></div>
-      <span class="err" id="e-services" role="alert">Adicione até 30 serviços e preencha nome, preço e duração (mínimo de 5 minutos).</span>
+      <span class="err" id="e-services" role="alert"></span>
       <button type="button" class="add" id="addSvc">+ Adicionar outro serviço</button>
     </div>
 
