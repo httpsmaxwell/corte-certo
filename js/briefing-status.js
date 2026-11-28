@@ -40,6 +40,15 @@ async function loadStatus() {
     site.hidden = data.status !== 'ready' || !data.siteUrl;
     if (site.hidden) site.removeAttribute('href');
     else site.href = data.siteUrl;
+    const waReminder = document.querySelector('#tracking-whatsapp-reminder');
+    if (waReminder) {
+      const shop = data.shopName || 'Minha Barbearia';
+      const owner = data.briefing?.ownerName || 'Responsável';
+      const url = location.href;
+      const msg = `Olá, CorteCerto! Estou acompanhando o pedido do site da minha barbearia.\n\n💈 *Barbearia:* ${shop}\n👤 *Responsável:* ${owner}\n📋 *Link:* ${url}\n\nPode me dar uma previsão de quando fica pronto?`;
+      waReminder.href = `https://wa.me/5592995252646?text=${encodeURIComponent(msg)}`;
+      waReminder.hidden = false;
+    }
     if (data.briefing) {
       renderBriefingSummary(summary, {...data.briefing, shopName:data.shopName});
       briefing.hidden = !summary.childElementCount;

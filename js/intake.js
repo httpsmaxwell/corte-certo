@@ -344,7 +344,20 @@ function render(){
   if(!state.started || showCover) return;
   if(state.done){
     $("tracking-open").hidden = $("tracking-copy").hidden = $("tracking-hint").hidden = !hasLink;
-    if (hasLink) $("tracking-open").href = trackingUrl(state.trackingToken);
+    const waBtn = $("tracking-whatsapp");
+    if (hasLink) {
+      const url = trackingUrl(state.trackingToken);
+      $("tracking-open").href = url;
+      if (waBtn) {
+        const shop = (state.lastShopName || "").trim() || "Minha Barbearia";
+        const owner = (state.lastOwnerName || "").trim() || "Responsável";
+        const msg = `Olá, CorteCerto! Acabei de enviar o pedido do site da minha barbearia no sistema.\n\n💈 *Barbearia:* ${shop}\n👤 *Responsável:* ${owner}\n📋 *Acompanhamento:* ${url}\n\nJá pode conferir no sistema!`;
+        waBtn.href = `https://wa.me/5592995252646?text=${encodeURIComponent(msg)}`;
+        waBtn.hidden = false;
+      }
+    } else if (waBtn) {
+      waBtn.hidden = true;
+    }
     return;
   }
   document.querySelectorAll(".step").forEach(el=>el.classList.toggle("on", +el.dataset.step===state.step));
@@ -400,7 +413,21 @@ $("nextBtn").onclick = async ()=>{
   if(!validate(state.step)) return;
   if(state.step<TOTAL){ go(state.returnToReview ? TOTAL : state.step+1); return; }
   const btn=$("nextBtn"); btn.disabled=true; btn.classList.add("loading"); $("poleBar").classList.add("busy"); btn.textContent="Enviando…"; $("e-submit").classList.remove("on");
-  try{ const trackingToken=await submitBriefing(buildPayload()); state={...fresh(),started:true,done:true,trackingToken}; save(); render(); window.scrollTo({top:0}); }
+  try{
+    const payload = buildPayload();
+    const trackingToken=await submitBriefing(payload);
+    state={
+      ...fresh(),
+      started:true,
+      done:true,
+      trackingToken,
+      lastShopName: payload.shopName || "",
+      lastOwnerName: payload.ownerName || ""
+    };
+    save();
+    render();
+    window.scrollTo({top:0});
+  }
   catch{ $("e-submit").classList.add("on"); }
   finally{ btn.disabled=false; btn.classList.remove("loading"); $("poleBar").classList.remove("busy"); if(!state.done) btn.textContent="Enviar pedido"; }
 };
