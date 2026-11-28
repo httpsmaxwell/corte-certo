@@ -1,92 +1,67 @@
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithEmailAndPassword, signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { collection, collectionGroup, doc, getDoc, getDocs, limit, orderBy, query } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
 import {isTrackingToken, stages, statusEndpoint, trackingUrl} from './briefing-tracking.js';
 
 const login = document.querySelector('#platform-login');
 const content = document.querySelector('#platform-content');
 const message = document.querySelector('#platform-auth-message');
-const bannerMessage = document.querySelector('#platform-message');
-const shopsBox = document.querySelector('#platform-shops');
-const appointmentsBox = document.querySelector('#platform-appointments');
+const signout = document.querySelector('#platform-signout');
 let loadingUid = '';
 
 function showMessage(text) {
   message.textContent = text;
   message.hidden = false;
-  bannerMessage.textContent = text;
 }
 
-function escape(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
-}
-
-const states = {
-  published: ['Publicado', 'positive'],
-  draft: ['Rascunho', 'neutral'],
-  approved: ['Confirmado', 'positive'],
-  pending: ['Aguardando aprovação', 'pending'],
-  declined: ['Recusado', 'negative'],
-  cancelled: ['Cancelado', 'negative'],
-  expired: ['Expirado', 'neutral'],
-  contacted: ['Em contato', 'pending'],
+const paletteNames = {
+  green:'Verde garrafa e marfim', ivory:'Grafite e marfim', gold:'Preto e ouro fosco', mono:'Chumbo e prata', later:'A definir',
 };
+const reais = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
 
-function badge(status) {
-  const [label, tone] = Object.hasOwn(states, status) ? states[status] : ['Sem situação', 'neutral'];
-  return `<span class="status-pill platform-state-${tone}">${label}</span>`;
+function briefingText(data) {
+  const lines = [];
+  const add = (label, value) => {
+    if (typeof value === 'string' && value.trim()) lines.push(`${label}: ${value.trim()}`);
+  };
+  add('Barbearia', data.shopName);
+  add('Nome desejado para o link', data.preferredSlug);
+  add('Frase de apresentação', data.slogan);
+  add('Paleta do site', paletteNames[data.theme] ?? data.theme);
+  add('Responsável', data.ownerName);
+  add('WhatsApp', data.whatsapp);
+  add('Instagram', data.instagram);
+  add('Endereço', data.address);
+  add('Google Maps', data.mapsLink);
+  const hours = (data.hours ?? []).map(({day,open,close}) => `- ${day}: ${open} às ${close}`);
+  if (hours.length) lines.push('', 'Horários de atendimento', ...hours);
+  if (data.lunch) add('Intervalo para almoço', `${data.lunch.start} às ${data.lunch.end}`);
+  add('Confirmação de agendamentos', {manual:'A barbearia aprova cada pedido',auto:'Automática nos horários livres'}[data.approval]);
+  const services = (data.services ?? []).map(({name,price,duration}) =>
+    `- ${name} · ${reais.format(price)} · ${duration} min`);
+  if (services.length) lines.push('', 'Serviços', ...services, '');
+  add('Equipe', data.barbers);
+  add('Comodidades', data.amenities?.join(', '));
+  add('Observações', data.extras);
+  if (data.hasLogo) lines.push('Logo: informada na prévia. Solicitar o arquivo pelo WhatsApp.');
+  if (data.photoCount) lines.push(`Fotos: ${data.photoCount} na prévia. Solicitar os arquivos pelo WhatsApp.`);
+  return lines.join('\n').trim();
 }
 
-function searchable(value) {
-  return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-}
-
-function pagedList({ prefix, box, items, fields, status, render, empty }) {
-  const search = document.querySelector(`#platform-${prefix}-search`);
-  const filter = document.querySelector(`#platform-${prefix}-status`);
-  const pager = document.querySelector(`#platform-${prefix}-pager`);
-  const previous = document.createElement('button');
-  const next = document.createElement('button');
-  const summary = document.createElement('span');
-  const size = 10;
-  let page = 0;
-  for (const [button, label] of [[previous, 'Anterior'], [next, 'Próxima']]) {
-    button.type = 'button';
-    button.className = 'button button-outline button-small';
-    button.textContent = label;
-  }
-  summary.setAttribute('role', 'status');
-  pager.replaceChildren(previous, summary, next);
-  function draw() {
-    const needle = searchable(search.value.trim());
-    const matching = items.filter((item) => (!filter.value || status(item) === filter.value)
-      && (!needle || fields(item).some((value) => searchable(value).includes(needle))));
-    const start = page * size;
-    box.innerHTML = matching.length ? matching.slice(start, start + size).map(render).join('') : `<p class="empty-state">${items.length ? 'Nenhum resultado para estes filtros.' : empty}</p>`;
-    summary.textContent = matching.length ? `${start + 1}–${Math.min(start + size, matching.length)} de ${matching.length}` : '0 resultados';
-    previous.disabled = page === 0;
-    next.disabled = start + size >= matching.length;
-  }
-  search.oninput = filter.onchange = () => { page = 0; draw(); };
-  previous.onclick = () => { if (page > 0) page -= 1; draw(); };
-  next.onclick = () => { page += 1; draw(); };
-  draw();
-}
-
-function appointmentStatus(appointment) {
-  return appointment.status === 'pending' && appointment.requestedAt?.toMillis?.() <= Date.now()
-    ? 'expired' : appointment.status;
-}
-
-async function loadBriefings() {
+async function loadBriefings(after) {
   const status = document.querySelector('#platform-briefing-status');
   const list = document.querySelector('#platform-briefings');
+  const more = document.querySelector('#platform-briefing-more');
+  more.disabled = true;
   status.textContent = 'Carregando cadastros…';
   try {
-    const snapshot = await getDocs(query(collection(db, 'briefings'), orderBy('createdAt', 'desc'), limit(50)));
-    list.replaceChildren();
-    for (const record of snapshot.docs) {
-      const {createdAt, updatedAt, trackingToken, status:currentStatus, siteUrl, ...data} = record.data();
+    const page = query(collection(db, 'briefings'), orderBy('createdAt', 'desc'), ...(after ? [startAfter(after)] : []), limit(51));
+    const snapshot = await getDocs(page);
+    if (!after) list.replaceChildren();
+    const records = snapshot.docs.slice(0, 50);
+    for (const record of records) {
+      const data = record.data();
+      const {createdAt, trackingToken, status:currentStatus, siteUrl} = data;
       const card = document.createElement('details');
       card.className = 'platform-briefing';
       const title = document.createElement('summary');
@@ -95,26 +70,44 @@ async function loadBriefings() {
       briefing.readOnly = true;
       briefing.rows = 10;
       briefing.setAttribute('aria-label', 'Dados para o prompt');
-      briefing.value = JSON.stringify(data, null, 2);
+      briefing.value = briefingText(data);
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'button button-outline';
-      button.textContent = 'Copiar dados para o prompt';
+      button.className = 'button button-primary';
+      button.textContent = 'Copiar ficha para o prompt';
+      const copyFeedback = document.createElement('p');
+      copyFeedback.className = 'platform-feedback';
+      copyFeedback.setAttribute('role','status');
+      copyFeedback.hidden = true;
       button.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(briefing.value);
-          button.textContent = 'Dados copiados';
+          copyFeedback.textContent = 'Ficha copiada.';
         } catch {
           briefing.focus();
           briefing.select();
+          copyFeedback.textContent = 'O texto foi selecionado. Use a opção Copiar do seu aparelho.';
         }
+        copyFeedback.hidden = false;
       });
-      card.append(title, trackingControls(record.id, data, {trackingToken, currentStatus, siteUrl}), briefing, button);
+      const delivery = document.createElement('details');
+      delivery.className = 'platform-delivery';
+      const deliveryTitle = document.createElement('summary');
+      deliveryTitle.textContent = 'Andamento e entrega';
+      delivery.append(deliveryTitle, trackingControls(record.id, data, {trackingToken, currentStatus, siteUrl}));
+      const body = document.createElement('div');
+      body.className = 'platform-briefing-body';
+      body.append(briefing, button, copyFeedback, delivery);
+      card.append(title, body);
       list.append(card);
     }
-    status.textContent = snapshot.empty ? 'Nenhum cadastro recebido ainda.' : 'Até 50 cadastros mais recentes.';
+    more.hidden = snapshot.size <= 50;
+    more.onclick = () => loadBriefings(records.at(-1));
+    status.textContent = list.childElementCount ? '' : 'Nenhum cadastro recebido ainda.';
   } catch {
     status.textContent = 'Não foi possível carregar os cadastros. Atualize a página para tentar de novo.';
+  } finally {
+    more.disabled = false;
   }
 }
 
@@ -149,17 +142,20 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
   feedback.setAttribute('role', 'status');
   const resend = document.createElement('a');
   resend.className = 'button button-outline';
-  resend.textContent = 'Reenviar link pelo WhatsApp';
   resend.target = '_blank';
   resend.rel = 'noopener noreferrer';
-  const setWhatsApp = (token) => {
+  const setWhatsApp = (token, publishedUrl) => {
     resend.hidden = !isTrackingToken(token) || !/^\d{10,11}$/.test(whatsapp);
     if (!resend.hidden) {
-      const message = `Olá! Acompanhe a montagem do site da ${shopName} neste link privado: ${trackingUrl(token)}`;
+      resend.textContent = publishedUrl ? 'Enviar site pelo WhatsApp' : 'Reenviar acompanhamento pelo WhatsApp';
+      const trackingLink = trackingUrl(token);
+      const message = publishedUrl
+        ? `Olá! O site da ${shopName} está pronto: ${publishedUrl}\nAcompanhe seu pedido: ${trackingLink}`
+        : `Olá! Acompanhe a montagem do site da ${shopName} neste link privado: ${trackingLink}`;
       resend.href = 'https://wa.me/55' + whatsapp + '?text=' + encodeURIComponent(message);
     }
   };
-  setWhatsApp(trackingToken);
+  setWhatsApp(trackingToken, currentStatus === 'ready' ? siteUrl : '');
   if (resend.hidden && !trackingToken) feedback.textContent = 'Salve o status para gerar o link deste cadastro.';
   form.onsubmit = async (event) => {
     event.preventDefault();
@@ -167,17 +163,19 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
     feedback.textContent = 'Salvando…';
     try {
       const token = await auth.currentUser.getIdToken();
+      const currentStage = stage.value;
+      const publishedUrl = currentStage === 'ready' ? url.value.trim() : '';
       const response = await fetch(statusEndpoint, {
         method:'PATCH',
         headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
-        body:JSON.stringify({id, status:stage.value, siteUrl:url.value}),
+        body:JSON.stringify({id, status:currentStage, siteUrl:publishedUrl}),
       });
       if (response.status === 400) {
         feedback.textContent = 'Para marcar como pronto, informe o link publicado começando com https://.';
         return;
       }
       if (!response.ok) throw new Error('Falha ao salvar');
-      setWhatsApp((await response.json()).token);
+      setWhatsApp((await response.json()).token, publishedUrl);
       feedback.textContent = 'Status salvo.';
     } catch {
       feedback.textContent = 'Não foi possível salvar o status. Tente novamente.';
@@ -198,50 +196,17 @@ async function renderPlatform(user) {
   try {
     const access = await getDoc(doc(db, 'platformAdmins', user.uid));
     if (!access.exists() || access.data().active !== true) {
-      showMessage(`Esta conta ainda não é administradora da plataforma. UID para cadastro pelo Console Firebase: ${user.uid}`);
+      showMessage('Esta conta não tem acesso administrativo.');
       document.querySelector('#platform-signout-login').hidden = false;
       return;
     }
     login.hidden = true;
     content.hidden = false;
-    document.querySelector('#platform-user').textContent = user.email || 'Administração';
-    bannerMessage.textContent = 'Acesso interno autorizado.';
-    void loadBriefings();
-
-    const [shopsSnapshot, appointmentsSnapshot] = await Promise.all([
-      getDocs(collection(db, 'barbershops')),
-      getDocs(query(collectionGroup(db, 'appointments'), orderBy('createdAt', 'desc'), limit(50))),
-    ]);
-    const shops = await Promise.all(shopsSnapshot.docs.map(async (item) => {
-      const shop = { id: item.id, ...item.data() };
-      const profile = await getDoc(doc(db, 'publicSites', shop.slug));
-      return { ...shop, name: profile.data()?.name ?? shop.slug, chooseBarber:profile.data()?.config?.recursos?.escolherBarbeiro === true };
-    }));
-    const recentAppointments = appointmentsSnapshot.docs;
-    const appointmentCount = recentAppointments.length;
-    document.querySelector('#platform-stats').innerHTML = `<article><span>Barbearias</span><b>${shops.length}</b><small>Contas cadastradas</small></article><article><span>Pedidos recentes</span><b>${appointmentCount}</b><small>Até 50 pedidos de todas as barbearias</small></article><article><span>Sites publicados</span><b>${shops.filter((shop) => shop.status === 'published').length}</b><small>Vitrines públicas</small></article>`;
-    const shopNames = new Map(shops.map((shop) => [shop.slug, shop.name]));
-    const teamShops = new Set(shops.filter(({chooseBarber})=>chooseBarber).map(({slug})=>slug));
-    pagedList({
-      prefix: 'shop', box: shopsBox, items: shops, fields: (shop) => [shop.name, shop.slug],
-      status: (shop) => shop.status, empty: 'Nenhuma barbearia cadastrada ainda.',
-      render: (shop) => `<article class="platform-item"><div><b>${escape(shop.name)}</b><p>${escape(shop.slug)}</p></div>${badge(shop.status)}<details><summary>Detalhes</summary><p>Identificador do responsável: ${escape(shop.ownerUid)}</p></details><a class="text-link" href="site.html?slug=${escape(encodeURIComponent(shop.slug))}${shop.status === 'published' ? '' : '&amp;preview=1'}">${shop.status === 'published' ? 'Abrir site' : 'Ver prévia'}</a></article>`,
-    });
-    pagedList({
-      prefix: 'request', box: appointmentsBox, items: recentAppointments.map((item) => item.data()),
-      fields: (item) => [item.customerName, item.slug, shopNames.get(item.slug), item.serviceSnapshot?.name],
-      status: appointmentStatus, empty: 'Ainda não há pedidos de horário.',
-      render: (item) => {
-        const date = item.requestedDate?.split('-').reverse().join('/');
-        const description = [shopNames.get(item.slug) || item.slug, item.serviceSnapshot?.name, teamShops.has(item.slug) ? item.barberSnapshot?.name : ''].filter(Boolean).join(' · ');
-        return `<article class="platform-item"><div><b>${escape(item.customerName)}</b><p>${escape(description)}</p><time>${escape([date, item.requestedTime].filter(Boolean).join(' às '))}</time></div>${badge(appointmentStatus(item))}<details><summary>Ver contato</summary><p>${escape(item.customerPhone || 'Telefone indisponível')}</p></details></article>`;
-      },
-    });
+    signout.hidden = false;
+    await loadBriefings();
   } catch (error) {
     loadingUid = '';
-    showMessage(error.code === 'permission-denied'
-      ? 'A conta está autorizada, mas as regras do Firestore precisam ser publicadas.'
-      : 'Não foi possível carregar a administração. Tente novamente.');
+    showMessage('Não foi possível verificar o acesso. Atualize a página para tentar de novo.');
   }
 }
 
@@ -274,7 +239,7 @@ document.querySelector('#platform-email-form').addEventListener('submit', async 
   }
 });
 
-document.querySelector('#platform-signout').addEventListener('click', async () => {
+signout.addEventListener('click', async () => {
   await signOut(auth);
   location.reload();
 });
