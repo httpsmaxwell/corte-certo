@@ -79,6 +79,10 @@
 .platform-tracking label { display: grid; gap: .25rem; }
 .platform-tracking p, .platform-feedback { margin: .35rem 0 0; color: var(--muted); font-size: .875rem; }
 .platform-tracking-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.platform-delete { border-top:1px solid var(--line); padding-top:.6rem; }
+.platform-delete .button-outline { color:#8e271e; border-color:#d7a5a0; }
+.platform-delete .button-outline:hover { background:#fff0ec; }
+.platform-delete .platform-feedback:empty { display:none; }
 .platform-page :is(summary,textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 420px) {
   .platform-briefing-body > .button, .platform-tracking-actions > .button { width: 100%; }

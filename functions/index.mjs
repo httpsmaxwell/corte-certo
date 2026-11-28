@@ -25,7 +25,8 @@ export async function createBriefing(briefing) {
   return token;
 }
 
-export async function getBriefingStatus(token) {
+const submittedFields = ['slogan','theme','ownerName','whatsapp','instagram','address','mapsLink','approval','barbers','amenities','extras','preferredSlug','hours','lunch','services','hasLogo','photoCount'];
+export async function getBriefingStatus(token, includeBriefing = false) {
   const snapshot = await briefings.where('trackingToken', '==', token).limit(1).get();
   const data = snapshot.docs[0]?.data();
   if (!data) return null;
@@ -34,21 +35,35 @@ export async function getBriefingStatus(token) {
     status: data.status,
     updatedAt: data.updatedAt?.toDate().toISOString(),
     ...(data.status === 'ready' && {siteUrl: data.siteUrl}),
+    ...(includeBriefing && {briefing: Object.fromEntries(submittedFields.filter(key => Object.hasOwn(data,key)).map(key => [key,data[key]]))}),
   };
 }
 
-export async function updateBriefingStatus(uid, briefingId, status, siteUrl) {
+function changeBriefing(uid, briefingId, change) {
   const access = db.collection('platformAdmins').doc(uid);
   const record = briefings.doc(briefingId);
   return db.runTransaction(async (tx) => {
     if ((await tx.get(access)).data()?.active !== true) return {forbidden: true};
     const current = (await tx.get(record)).data();
     if (!current) return null;
+    return change(tx, record, current);
+  });
+}
+
+export function updateBriefingStatus(uid, briefingId, status, siteUrl) {
+  return changeBriefing(uid, briefingId, (tx, record, current) => {
     const token = current.trackingToken || trackingToken();
     tx.update(record, {status, siteUrl, trackingToken: token, updatedAt: FieldValue.serverTimestamp()});
     return {token};
   });
 }
+export function deleteBriefing(uid, briefingId) {
+  return changeBriefing(uid, briefingId, (tx, record) => {
+    tx.delete(record);
+    return {deleted:true};
+  });
+}
+export const verifyAdminToken = (token) => getAuth().verifyIdToken(token);
 export const verifyBookingToken = (token) => getAuth().verifyIdToken(token);
 export class BookingError extends Error {
   constructor(code, message) {

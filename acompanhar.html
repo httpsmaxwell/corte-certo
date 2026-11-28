@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f5ef">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow">
   <title>Acompanhar meu site — CorteCerto</title>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/briefing-tracking.css">
+  <link rel="stylesheet" href="css/briefing-summary.css">
   <script type="module" src="js/briefing-status.js"></script>
 </head>
 <body class="tracking-page">
@@ -22,6 +24,10 @@
       <a class="button button-primary" id="tracking-site" target="_blank" rel="noopener noreferrer" hidden>Abrir meu site</a>
     </section>
     <button class="button button-outline" id="tracking-retry" type="button" hidden>Tentar novamente</button>
+    <section class="tracking-briefing" id="tracking-briefing" hidden aria-labelledby="tracking-briefing-title">
+      <h2 id="tracking-briefing-title">Dados enviados</h2>
+      <div class="briefing-summary" id="tracking-summary"></div>
+    </section>
   </main>
 </body>
 </html>

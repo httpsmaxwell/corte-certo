@@ -1,4 +1,5 @@
 import {isTrackingToken, trackingUrl} from './briefing-tracking.js';
+import {renderBriefingSummary} from './briefing-summary.js';
 
 const KEY = "cortecerto_intake_v1";
 const STEP_NAMES = ["Nome e frase","Paleta","Contato","Endereço","Dias","Horários","Agendamentos","Serviços","Equipe","Observações","Logo e fotos","Revisão"];
@@ -282,27 +283,8 @@ function syncInputs(){
 }
 
 /* resumo */
-function summaryItems(){
-  const svc = state.services.filter(s=>s.name.trim()).map(s=>`${s.name.trim()}${s.price?` · R$ ${s.price}`:""}${s.duration?` (${s.duration} min)`:""}`).join("\n");
-  const address = formattedAddress();
-  return [
-    [1,"Barbearia",[state.shopName,state.shopName.trim() && `Link desejado: ${siteSlug()}.netlify.app`,state.slogan].filter(Boolean).join("\n")],
-    [2,"Paleta do site",THEMES[state.theme]],
-    [3,"Contato",[state.ownerName,state.whatsapp && `WhatsApp: ${state.whatsapp}`,state.instagram && `Instagram: ${state.instagram}`].filter(Boolean).join("\n")],
-    [4,"Endereço",[address,state.mapsLink].filter(Boolean).join("\n")],
-    [5,"Dias de atendimento",state.days.join(", ")],
-    [6,"Horários",state.days.length && state.openTime && state.closeTime ? hoursText() : ""],
-    [7,"Agendamentos",state.approval==="manual"?"Você aprova cada pedido":"Confirmação automática nos horários livres"],
-    [8,"Serviços",svc],
-    [9,"Equipe e comodidades",[state.barbers,state.amenities.join(", ")].filter(Boolean).join("\n")],
-    [10,"Observações",state.extras],
-    [11,"Logo e fotos",[state.logo && "Logo neste aparelho",state.photos.length && `${state.photos.length} foto(s) neste aparelho`].filter(Boolean).join("\n")],
-  ];
-}
-function renderSummary(){
-  $("summary").innerHTML = summaryItems().filter(([, ,value])=>value?.trim()).map(([step,label,value])=>
-    `<div class="sec"><div class="sec-head"><span class="sec-title">${label}</span><button type="button" class="link" data-jump="${step}" aria-label="Alterar ${label}">Alterar</button></div><div class="sec-text">${esc(value)}</div></div>`).join("");
-}
+function renderSummary(){ renderBriefingSummary($("summary"), buildPayload(), true); }
+
 $("summary").addEventListener("click", e=>{
   const button=e.target.closest("[data-jump]");
   if(button){
@@ -447,11 +429,6 @@ $("wizard").addEventListener("keydown", e=>{
 $("wizard").addEventListener("submit", e=>e.preventDefault());
 
 const dayH = d => state.dayHours[d] || {open:state.openTime, close:state.closeTime};
-function hoursText(){
-  const lunch = state.lunch ? `Almoço ${state.lunchStart} às ${state.lunchEnd}` : "";
-  if(state.hoursMode==="custom") return state.days.map(d=>`${d} ${dayH(d).open}–${dayH(d).close}`).join("\n") + (lunch?"\n"+lunch:"");
-  return `${state.days.join(", ")}, das ${state.openTime} às ${state.closeTime}` + (lunch?`, ${lunch.toLowerCase()}`:"");
-}
 function renderHours(){
   const c = state.hoursMode==="custom";
   $("lunchBtn").setAttribute("aria-pressed", state.lunch);

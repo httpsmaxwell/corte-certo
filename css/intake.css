@@ -112,14 +112,8 @@ input[aria-invalid=true]{border-color:var(--danger)}
 .add:hover{border-color:var(--accent)}
 
 /* resumo */
-.folio{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}
-.sec{padding:15px 16px;display:flex;flex-direction:column;gap:5px}
-.sec+.sec{border-top:1px solid var(--border)}
-.sec-head{display:flex;justify-content:space-between;align-items:center}
-.sec-title{font-size:.82rem;color:var(--muted);font-weight:500}
 .link{background:none;border:1px solid var(--border-strong);border-radius:8px;color:var(--accent);font-size:.8rem;font-weight:500;padding:5px 12px;min-height:44px;transition:background .15s,border-color .15s}
 .link:hover{background:var(--tint);border-color:var(--accent-muted)}
-.sec-text{font-size:.92rem;white-space:pre-line}
 
 /* final */
 .done{display:none;flex-direction:column;gap:18px;padding-top:8px}.done.on{display:flex}
@@ -196,7 +190,6 @@ input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outli
 .manual-address{align-self:start}
 .compact-address{grid-template-columns:minmax(0, 1fr) minmax(0, 1.3fr)}
 .compact-address:has(.field-state){grid-template-columns:minmax(0, 1fr) 4.75rem}
-.sec-text{overflow-wrap:anywhere}
 .bar{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 .sw i{border-color:#748375}
 @media(min-width:960px){

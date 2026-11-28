@@ -1,0 +1,32 @@
+.briefing-summary { display:grid; gap:.65rem; }
+.briefing-summary-card {
+  min-width:0;
+  background:var(--surface);
+  border:1px solid var(--border, var(--line));
+  border-radius:.7rem;
+  overflow:hidden;
+}
+.briefing-summary-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.6rem;
+  padding:.55rem .75rem;
+  background:var(--tint);
+  color:var(--accent);
+}
+.briefing-summary-heading h3 { margin:0; font-size:1rem; }
+.briefing-summary-card dl { margin:0; padding:0 .75rem; }
+.briefing-summary-card dl > div {
+  display:grid;
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+  gap:.25rem .6rem;
+  padding:.55rem 0;
+  overflow-wrap:anywhere;
+}
+.briefing-summary-card dl > div + div { border-top:1px solid var(--border, var(--line)); }
+.briefing-summary-card dt { color:var(--muted); font-size:.85rem; }
+.briefing-summary-card dd { margin:0; font-size:.9rem; font-weight:550; white-space:pre-wrap; }
+@media(max-width:390px) {
+  .briefing-summary-card dl > div { grid-template-columns:1fr; gap:.15rem; }
+}

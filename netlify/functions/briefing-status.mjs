@@ -19,7 +19,7 @@ function httpsSite(value) {
 
 export default async function briefingStatus(request) {
   const method = request.method;
-  if (method !== 'POST' && method !== 'PATCH') return reply(405);
+  if (!['POST','PATCH','DELETE'].includes(method)) return reply(405);
   if (!request.body || !request.headers.get('content-type')?.startsWith('application/json')) return reply(415);
   let data;
   try {
@@ -37,19 +37,25 @@ export default async function briefingStatus(request) {
     return reply(400);
   }
   try {
-    const {getBriefingStatus, updateBriefingStatus, verifyBookingToken} = await import('../../functions/index.mjs');
+    const {deleteBriefing, getBriefingStatus, updateBriefingStatus, verifyAdminToken} = await import('../../functions/index.mjs');
     if (method === 'POST') {
       if (typeof data.token !== 'string' || !tokenPattern.test(data.token)) return reply(404);
-      const status = await getBriefingStatus(data.token);
+      const status = await getBriefingStatus(data.token, data.includeBriefing === true);
       return status ? reply(200, status) : reply(404);
     }
     const bearer = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!bearer) return reply(401);
-    const auth = await verifyBookingToken(bearer).catch(() => null);
+    const auth = await verifyAdminToken(bearer).catch(() => null);
     if (!auth) return reply(401);
     const {id, status} = data;
+    if (typeof id !== 'string' || !/^[A-Za-z0-9]{20}$/.test(id)) return reply(400);
+    if (method === 'DELETE') {
+      const result = await deleteBriefing(auth.uid, id);
+      if (result?.forbidden) return reply(403);
+      return result ? reply(200, result) : reply(404);
+    }
     const siteUrl = status === 'ready' ? httpsSite(data.siteUrl) : '';
-    if (typeof id !== 'string' || !/^[A-Za-z0-9]{20}$/.test(id) || !['received','building','ready'].includes(status)
+    if (!['received','building','ready'].includes(status)
         || (status === 'ready' && !siteUrl)) return reply(400);
     const updated = await updateBriefingStatus(auth.uid, id, status, siteUrl);
     if (updated?.forbidden) return reply(403);

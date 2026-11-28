@@ -97,7 +97,7 @@ async function loadBriefings(after) {
       delivery.append(deliveryTitle, trackingControls(record.id, data, {trackingToken, currentStatus, siteUrl}));
       const body = document.createElement('div');
       body.className = 'platform-briefing-body';
-      body.append(briefing, button, copyFeedback, delivery);
+      body.append(briefing, button, copyFeedback, delivery, deletionControl(record.id, data.shopName, card));
       card.append(title, body);
       list.append(card);
     }
@@ -109,6 +109,44 @@ async function loadBriefings(after) {
   } finally {
     more.disabled = false;
   }
+}
+
+function deletionControl(id, shopName, card) {
+  const actions = document.createElement('div');
+  actions.className = 'platform-delete';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button button-outline';
+  button.textContent = 'Excluir solicitação';
+  const feedback = document.createElement('p');
+  feedback.className = 'platform-feedback';
+  feedback.setAttribute('role','status');
+  button.onclick = async () => {
+    if (!window.confirm(`Excluir a solicitação de ${shopName}? Os dados serão apagados e o link de acompanhamento deixará de funcionar.`)) return;
+    button.disabled = true;
+    feedback.textContent = 'Excluindo…';
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(statusEndpoint, {
+        method:'DELETE',
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+        body:JSON.stringify({id}),
+      });
+      if (!response.ok && response.status !== 404) throw new Error('Falha ao excluir');
+      const next = card.nextElementSibling ?? card.previousElementSibling;
+      card.remove();
+      const status = document.querySelector('#platform-briefing-status');
+      status.textContent = 'Solicitação excluída.';
+      status.tabIndex = -1;
+      (next?.querySelector('summary') ?? status).focus();
+    } catch {
+      feedback.textContent = 'Não foi possível excluir a solicitação. Tente de novo.';
+    } finally {
+      button.disabled = false;
+    }
+  };
+  actions.append(button, feedback);
+  return actions;
 }
 
 function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatus, siteUrl}) {
