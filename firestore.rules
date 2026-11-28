@@ -38,6 +38,11 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /briefings/{briefingId} {
+      allow get, list: if isPlatformAdmin();
+      allow write: if false;
+    }
+
     match /barbershops/{shopId} {
       allow get, list: if isPlatformAdmin()
         || (signedIn() && resource.data.ownerUid == request.auth.uid)

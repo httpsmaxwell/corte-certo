@@ -1,6 +1,7 @@
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithEmailAndPassword, signInWithRedirect, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { collection, collectionGroup, doc, getDoc, getDocs, limit, orderBy, query } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
+import {isTrackingToken, stages, statusEndpoint, trackingUrl} from './briefing-tracking.js';
 
 const login = document.querySelector('#platform-login');
 const content = document.querySelector('#platform-content');
@@ -77,6 +78,120 @@ function appointmentStatus(appointment) {
     ? 'expired' : appointment.status;
 }
 
+async function loadBriefings() {
+  const status = document.querySelector('#platform-briefing-status');
+  const list = document.querySelector('#platform-briefings');
+  status.textContent = 'Carregando cadastros…';
+  try {
+    const snapshot = await getDocs(query(collection(db, 'briefings'), orderBy('createdAt', 'desc'), limit(50)));
+    list.replaceChildren();
+    for (const record of snapshot.docs) {
+      const {createdAt, updatedAt, trackingToken, status:currentStatus, siteUrl, ...data} = record.data();
+      const card = document.createElement('details');
+      card.className = 'platform-briefing';
+      const title = document.createElement('summary');
+      title.textContent = [data.shopName, createdAt?.toDate().toLocaleDateString('pt-BR', {timeZone:'America/Manaus'})].filter(Boolean).join(' · ');
+      const briefing = document.createElement('textarea');
+      briefing.readOnly = true;
+      briefing.rows = 10;
+      briefing.setAttribute('aria-label', 'Dados para o prompt');
+      briefing.value = JSON.stringify(data, null, 2);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-outline';
+      button.textContent = 'Copiar dados para o prompt';
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(briefing.value);
+          button.textContent = 'Dados copiados';
+        } catch {
+          briefing.focus();
+          briefing.select();
+        }
+      });
+      card.append(title, trackingControls(record.id, data, {trackingToken, currentStatus, siteUrl}), briefing, button);
+      list.append(card);
+    }
+    status.textContent = snapshot.empty ? 'Nenhum cadastro recebido ainda.' : 'Até 50 cadastros mais recentes.';
+  } catch {
+    status.textContent = 'Não foi possível carregar os cadastros. Atualize a página para tentar de novo.';
+  }
+}
+
+function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatus, siteUrl}) {
+  const form = document.createElement('form');
+  form.className = 'platform-tracking';
+  const stageLabel = document.createElement('label');
+  stageLabel.textContent = 'Status do site';
+  const stage = document.createElement('select');
+  for (const [key, name] of Object.entries(stages)) stage.add(new Option(name, key));
+  stage.value = Object.hasOwn(stages, currentStatus) ? currentStatus : 'received';
+  stageLabel.append(stage);
+  const urlLabel = document.createElement('label');
+  urlLabel.textContent = 'Link do site publicado (HTTPS)';
+  const url = document.createElement('input');
+  url.type = 'url';
+  url.maxLength = 500;
+  url.value = siteUrl || '';
+  url.placeholder = 'https://sua-barbearia.netlify.app';
+  urlLabel.append(url);
+  const toggleUrl = () => {
+    urlLabel.hidden = stage.value !== 'ready';
+    url.required = !urlLabel.hidden;
+    url.disabled = urlLabel.hidden;
+  };
+  stage.onchange = toggleUrl;
+  toggleUrl();
+  const save = document.createElement('button');
+  save.className = 'button button-primary';
+  save.textContent = 'Salvar status';
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role', 'status');
+  const resend = document.createElement('a');
+  resend.className = 'button button-outline';
+  resend.textContent = 'Reenviar link pelo WhatsApp';
+  resend.target = '_blank';
+  resend.rel = 'noopener noreferrer';
+  const setWhatsApp = (token) => {
+    resend.hidden = !isTrackingToken(token) || !/^\d{10,11}$/.test(whatsapp);
+    if (!resend.hidden) {
+      const message = `Olá! Acompanhe a montagem do site da ${shopName} neste link privado: ${trackingUrl(token)}`;
+      resend.href = 'https://wa.me/55' + whatsapp + '?text=' + encodeURIComponent(message);
+    }
+  };
+  setWhatsApp(trackingToken);
+  if (resend.hidden && !trackingToken) feedback.textContent = 'Salve o status para gerar o link deste cadastro.';
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    feedback.textContent = 'Salvando…';
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const response = await fetch(statusEndpoint, {
+        method:'PATCH',
+        headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
+        body:JSON.stringify({id, status:stage.value, siteUrl:url.value}),
+      });
+      if (response.status === 400) {
+        feedback.textContent = 'Para marcar como pronto, informe o link publicado começando com https://.';
+        return;
+      }
+      if (!response.ok) throw new Error('Falha ao salvar');
+      setWhatsApp((await response.json()).token);
+      feedback.textContent = 'Status salvo.';
+    } catch {
+      feedback.textContent = 'Não foi possível salvar o status. Tente novamente.';
+    } finally {
+      save.disabled = false;
+    }
+  };
+  const actions = document.createElement('div');
+  actions.className = 'platform-tracking-actions';
+  actions.append(save, resend);
+  form.append(stageLabel, urlLabel, actions, feedback);
+  return form;
+}
+
 async function renderPlatform(user) {
   if (!user || loadingUid === user.uid) return;
   loadingUid = user.uid;
@@ -91,6 +206,7 @@ async function renderPlatform(user) {
     content.hidden = false;
     document.querySelector('#platform-user').textContent = user.email || 'Administração';
     bannerMessage.textContent = 'Acesso interno autorizado.';
+    void loadBriefings();
 
     const [shopsSnapshot, appointmentsSnapshot] = await Promise.all([
       getDocs(collection(db, 'barbershops')),

@@ -1,0 +1,26 @@
+.tracking-page {
+  --bg: #111e19;
+  --surface: #1a2922;
+  --line: #52665a;
+  --accent: #d8e6dc;
+  --muted: #c0cfc3;
+  min-height: 100dvh;
+}
+.tracking-page header, .tracking-card {
+  width: min(100% - 2rem, 34rem);
+  margin-inline: auto;
+}
+.tracking-page header { padding-block: 1.25rem; }
+.tracking-card {
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.tracking-card h1, .tracking-card h2 { margin: 0; line-height: 1.2; }
+.tracking-card h1 { font: 700 clamp(1.7rem, 7vw, 2.25rem)/1.15 Georgia, serif; }
+.tracking-card ol { padding-inline-start: 1.5rem; }
+.tracking-card li { padding-block: .25rem; color: var(--muted); }
+.tracking-card li[aria-current="step"] { color: var(--text); font-weight: 750; }
+.tracking-card button { background: transparent; }

@@ -1,5 +1,5 @@
 import { cert, initializeApp } from 'firebase-admin/app';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { normalizeAgenda, listSlots, todayInManaus, overlaps, hasCapacity } from './agenda.mjs';
@@ -14,6 +14,41 @@ if (local) {
   initializeApp({ credential: cert(credentials), projectId: credentials.project_id });
 }
 const db = getFirestore();
+const briefings = db.collection('briefings');
+const trackingToken = () => randomBytes(32).toString('base64url');
+export async function createBriefing(briefing) {
+  const token = trackingToken();
+  await briefings.add({
+    ...briefing, trackingToken: token, status: 'received',
+    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
+  return token;
+}
+
+export async function getBriefingStatus(token) {
+  const snapshot = await briefings.where('trackingToken', '==', token).limit(1).get();
+  const data = snapshot.docs[0]?.data();
+  if (!data) return null;
+  return {
+    shopName: data.shopName,
+    status: data.status,
+    updatedAt: data.updatedAt?.toDate().toISOString(),
+    ...(data.status === 'ready' && {siteUrl: data.siteUrl}),
+  };
+}
+
+export async function updateBriefingStatus(uid, briefingId, status, siteUrl) {
+  const access = db.collection('platformAdmins').doc(uid);
+  const record = briefings.doc(briefingId);
+  return db.runTransaction(async (tx) => {
+    if ((await tx.get(access)).data()?.active !== true) return {forbidden: true};
+    const current = (await tx.get(record)).data();
+    if (!current) return null;
+    const token = current.trackingToken || trackingToken();
+    tx.update(record, {status, siteUrl, trackingToken: token, updatedAt: FieldValue.serverTimestamp()});
+    return {token};
+  });
+}
 export const verifyBookingToken = (token) => getAuth().verifyIdToken(token);
 export class BookingError extends Error {
   constructor(code, message) {
