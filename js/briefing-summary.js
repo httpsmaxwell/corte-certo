@@ -15,16 +15,20 @@ export function renderBriefingSummary(container, data, editable = false) {
     [2,'Paleta do site',[['Cores',palettes[data.theme] ?? data.theme]]],
     [3,'Contato',[['Responsável',data.ownerName],['WhatsApp',data.whatsapp],['Instagram',data.instagram]]],
     [4,'Endereço',[['Localização',data.address],['Google Maps',data.mapsLink]]],
-    ...(editable ? [[5,'Dias de atendimento',[['Dias',hours.map(({day})=>day).join(', ')]]]] : []),
-    [6,'Horários de atendimento',[
+    [5,'Dias e horários',[
+      ['Dias',hours.map(({day})=>day).join(', ')],
       ...hours.map(({day,open,close})=>[day,`${open} às ${close}`]),
       ['Intervalo para almoço',data.lunch && `${data.lunch.start} às ${data.lunch.end}`],
     ]],
-    [7,'Agendamentos',[['Confirmação',{manual:'A barbearia aprova cada pedido',auto:'Automática nos horários livres'}[data.approval]]]],
-    [8,'Serviços',services],
-    [9,'Equipe e comodidades',[['Equipe',data.barbers],['Comodidades',data.amenities?.join(', ')]]],
-    [10,'Observações',[['Pedido ou preferência',data.extras]]],
-    [11,'Logo e fotos',[['Logo',data.hasLogo && 'Indicada no cadastro'],['Fotos',data.photoCount && `${data.photoCount} no cadastro`]]],
+    [6,'Agendamentos e serviços',[
+      ['Confirmação',{manual:'A barbearia aprova cada pedido',auto:'Automática nos horários livres'}[data.approval]],
+      ...services,
+    ]],
+    [7,'Extras opcionais',[
+      ['Equipe',data.barbers],['Comodidades',data.amenities?.join(', ')],
+      ['Pedido ou preferência',data.extras],
+      ['Logo',data.hasLogo && 'Indicada no cadastro'],['Fotos',data.photoCount && `${data.photoCount} no cadastro`],
+    ]],
   ];
   container.replaceChildren();
   for (const [step,title,rows] of groups) {

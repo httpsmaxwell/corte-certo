@@ -42,8 +42,8 @@
   </header>
 
   <div class="progress" id="progress">
-    <div class="progress-meta"><span id="stepCount">Passo 1 de 12</span><b id="stepName">Identidade</b></div>
-    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="12" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
+    <div class="progress-meta"><span id="stepCount">Passo 1 de 8</span><b id="stepName">Identidade</b></div>
+    <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="8" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
   </div>
 
   <section class="hero" id="hero">
@@ -84,7 +84,7 @@
 
   <form class="wizard" id="wizard" novalidate autocomplete="off">
     <div class="step" data-step="1">
-      <div><h2>Nome e frase</h2><p class="sub">Informe o nome que vai aparecer no site.</p></div>
+      <div><h2>Identidade</h2><p class="sub">Informe o nome que vai aparecer no site.</p></div>
       <div class="field">
         <label for="shopName">Nome da barbearia *</label>
         <input type="text" id="shopName" placeholder="Ex.: Barbearia Estúdio Norte" maxlength="60" />
@@ -107,7 +107,7 @@
     </div>
 
     <div class="step" data-step="2">
-      <div><h2>Cores do seu site</h2><p class="sub">Escolha a paleta que combina com sua barbearia.</p></div>
+      <div><h2>Estilo visual</h2><p class="sub">Escolha a paleta que combina com sua barbearia.</p></div>
       <div class="field">
         <span class="label">Paleta de cores</span>
         <div class="cards" id="themes">
@@ -160,7 +160,7 @@
     </div>
 
     <div class="step" data-step="5">
-      <div><h2>Dias de atendimento</h2><p class="sub">Marque os dias em que a barbearia abre.</p></div>
+      <div><h2>Dias e horários</h2><p class="sub">Marque os dias e informe quando a barbearia abre e fecha.</p></div>
       <div class="field">
         <span class="label" id="daysLabel">Dias de atendimento</span>
         <div class="chips days" id="days" role="group" aria-labelledby="daysLabel">
@@ -168,10 +168,6 @@
         </div>
         <span class="err" id="e-days">Escolha pelo menos um dia de atendimento.</span>
       </div>
-    </div>
-
-    <div class="step" data-step="6">
-      <div><h2>Horários de atendimento</h2><p class="sub">Informe quando a barbearia abre e fecha.</p></div>
       <div class="row">
         <div class="field"><label for="openTime">Abre às</label><input type="time" id="openTime" /></div>
         <div class="field"><label for="closeTime">Fecha às</label><input type="time" id="closeTime" /></div>
@@ -192,8 +188,8 @@
       <div class="list" id="dayRows" style="display:none"></div>
     </div>
 
-    <div class="step" data-step="7">
-      <div><h2>Agendamentos</h2><p class="sub">Como você quer receber os pedidos de horário?</p></div>
+    <div class="step" data-step="6">
+      <div><h2>Agendamentos e serviços</h2><p class="sub">Como você quer receber os pedidos e quais serviços oferece?</p></div>
       <div class="field">
         <span class="label">Como confirmar os agendamentos?</span>
         <div class="cards two" id="approval">
@@ -201,10 +197,6 @@
           <button type="button" class="card" data-v="auto"><span class="card-title">Automática</span><span class="card-desc">Confirma nos horários livres</span></button>
         </div>
       </div>
-    </div>
-
-    <div class="step" data-step="8">
-      <div><h2>Serviços e preços</h2><p class="sub">Confirme cada item para manter a lista compacta. Informe os valores atuais.</p></div>
       <div class="field" id="quickWrap">
         <span class="label">Sugestões de nomes</span>
         <div class="chips" id="quick"></div>
@@ -215,8 +207,8 @@
       <button type="button" class="add" id="addSvc">+ Adicionar outro serviço</button>
     </div>
 
-    <div class="step" data-step="9">
-      <div class="step-head"><div><h2>Equipe e comodidades</h2><p class="sub">Tudo opcional, mas deixa o site mais completo.</p></div><button type="button" class="link skip">Pular etapa</button></div>
+    <div class="step" data-step="7">
+      <div class="step-head"><div><h2>Extras opcionais</h2><p class="sub">Tudo opcional, mas deixa o site mais completo.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="barbers">Profissionais que atendem</label><input type="text" id="barbers" placeholder="Ex.: Só eu, ou os nomes dos barbeiros" /></div>
       <div class="field">
         <span class="label">Comodidades do espaço</span>
@@ -224,15 +216,7 @@
           <button type="button" class="chip" data-v="Ar-condicionado">Ar-condicionado</button><button type="button" class="chip" data-v="Wi-Fi">Wi-Fi</button><button type="button" class="chip" data-v="Pix e cartão">Pix e cartão</button><button type="button" class="chip" data-v="Estacionamento">Estacionamento</button><button type="button" class="chip" data-v="Café e bebidas">Café e bebidas</button>
         </div>
       </div>
-    </div>
-
-    <div class="step" data-step="10">
-      <div class="step-head"><div><h2>Observações</h2><p class="sub">Conte se precisa de algo específico.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field"><label for="extras">Quer algo específico no site?</label><textarea id="extras" placeholder="Ex.: clube mensal, aviso de tolerância de atraso, uma foto específica"></textarea></div>
-    </div>
-
-    <div class="step" data-step="11">
-      <div class="step-head"><div><h2>Logo e fotos</h2><p class="sub">Opcional. As imagens ficam neste aparelho.</p></div><button type="button" class="link skip">Pular etapa</button></div>
       <div class="field">
         <span class="label">Logo (opcional)</span>
         <p class="hint">A miniatura fica neste aparelho. Combinamos o envio pelo WhatsApp.</p>
@@ -246,7 +230,7 @@
       </div>
     </div>
 
-    <div class="step" data-step="12">
+    <div class="step" data-step="8">
       <div><h2>Revise e envie</h2><p class="sub">Confira os dados antes de pedir a montagem do site.</p></div>
       <div class="briefing-summary" id="summary"></div>
       <div class="note"><strong>Teste grátis por 30 dias.</strong> Valores e planos serão informados antes de qualquer assinatura.</div>

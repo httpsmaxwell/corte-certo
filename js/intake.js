@@ -2,7 +2,7 @@ import {isTrackingToken, trackingUrl} from './briefing-tracking.js';
 import {renderBriefingSummary} from './briefing-summary.js';
 
 const KEY = "cortecerto_intake_v1";
-const STEP_NAMES = ["Nome e frase","Paleta","Contato","Endereço","Dias","Horários","Agendamentos","Serviços","Equipe","Observações","Logo e fotos","Revisão"];
+const STEP_NAMES = ["Identidade","Estilo visual","Contato","Endereço","Dias e horários","Agendamentos e serviços","Extras opcionais","Revisão"];
 const TOTAL = STEP_NAMES.length;
 const THEMES = {green:"Verde garrafa e marfim", ivory:"Grafite e marfim", gold:"Preto e ouro fosco", mono:"Chumbo e prata", later:"A definir"};
 const QUICK = ["Corte","Barba","Corte e barba","Sobrancelha","Pezinho"];
@@ -10,10 +10,12 @@ const emptyService = (name = "") => ({name,price:"",duration:"",confirmed:false}
 const $ = id => document.getElementById(id);
 const addressFields = ["street","addressNumber","neighborhood","city","addressState","addressExtra"];
 const oldSteps = [0,1,2,3,4,5,7,8,9,11,12];
+/* v4→v5 step mapping: old 1-4 stay, old 5-6→5, old 7-8→6, old 9-11→7, old 12→8 */
+const v4to5 = [0,1,2,3,4,5,5,6,6,7,7,7,8];
 
 const DEFAULTS = {
   started:false, done:false, step:1, returnToReview:false, shopName:"", slogan:"", theme:"green", ownerName:"", whatsapp:"", instagram:"",
-  version:4, cep:"", cepFill:{}, street:"", addressNumber:"", neighborhood:"", city:"", addressState:"", addressExtra:"",
+  version:5, cep:"", cepFill:{}, street:"", addressNumber:"", neighborhood:"", city:"", addressState:"", addressExtra:"",
   mapsLink:"", days:[], openTime:"", closeTime:"", approval:"manual",
   services:[emptyService()], barbers:"", amenities:[], extras:"", slug:"", logo:"", photos:[], hoursMode:"same", dayHours:{}, lunch:false, lunchStart:"12:00", lunchEnd:"13:00"
 };
@@ -26,13 +28,16 @@ function load(){
     const m = {...fresh(), ...s};
     if (s.version === 2) {
       m.step = s.step >= 5 ? s.step - 1 : s.step;
-    } else if (s.version !== 3 && s.version !== 4) {
+    } else if (s.version === 3 || s.version === 4) {
+      m.step = v4to5[s.step] || 1;
+    } else if (s.version !== 5) {
       m.street = s.address || "";
       m.step = oldSteps[s.step] || 1;
+      m.step = v4to5[m.step] || 1;
     }
     m.version = DEFAULTS.version;
     if(!Array.isArray(m.services) || !m.services.length) m.services = fresh().services;
-    if (s.version !== 4) m.services = m.services.map(service=>
+    if (s.version !== 4 && s.version !== 5) m.services = m.services.map(service=>
       !service.name.trim() && !service.price && service.duration === "30" ? emptyService() : service);
     return m;
   }catch{ return fresh(); }
@@ -306,12 +311,12 @@ function validate(step){
   if(step===4 && state.cep && digits(state.cep).length!==8) return fail("cep","cep");
   if(step===4 && state.mapsLink.trim() && !/^https?:\/\/\S+$/i.test(state.mapsLink.trim())) return fail("mapsLink","mapsLink");
   if(step===5 && !state.days.length) return fail("days");
-  if(step===6){
-    if(!state.openTime || !state.closeTime || state.closeTime<=state.openTime) return fail("time","closeTime");
+  if(step===5){
+    if(state.openTime && state.closeTime && state.closeTime<=state.openTime) return fail("time","closeTime");
     if(state.hoursMode==="custom" && state.days.some(d=>{const h=dayH(d); return !h.open || !h.close || h.close<=h.open;})) return fail("time");
     if(state.lunch && (!state.lunchStart || !state.lunchEnd || state.lunchEnd<=state.lunchStart)) return fail("lunch","lunchEnd");
   }
-  if(step===8){
+  if(step===6){
     document.querySelectorAll(".service-error").forEach(error=>error.textContent="");
     const selected = state.services.map((service,index)=>({service,index})).filter(({service:{name,price,duration}})=>name.trim() || price || duration);
     if(!selected.length) return serviceAlert("Adicione ao menos um serviço.");
