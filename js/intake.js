@@ -1,5 +1,6 @@
 import {isTrackingToken, trackingUrl} from './briefing-tracking.js';
 import {renderBriefingSummary} from './briefing-summary.js';
+import {corteCertoPhone, whatsappLink} from './briefing-whatsapp.js';
 
 const KEY = "cortecerto_intake_v1";
 const STEP_NAMES = ["Identidade","Estilo visual","Contato","Endereço","Dias e horários","Agendamentos e serviços","Extras opcionais","Revisão"];
@@ -20,6 +21,11 @@ const DEFAULTS = {
   services:[emptyService()], barbers:"", amenities:[], extras:"", slug:"", logo:"", photos:[], hoursMode:"same", dayHours:{}, lunch:false, lunchStart:"12:00", lunchEnd:"13:00"
 };
 const fresh = () => JSON.parse(JSON.stringify(DEFAULTS));
+const isThumb = value => typeof value === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value);
+function notice(id, message = "") {
+  $(id).textContent = message;
+  $(id).hidden = !message;
+}
 
 function load(){
   try{
@@ -27,7 +33,7 @@ function load(){
     if(!s) return fresh();
     const m = {...fresh(), ...s};
     if (s.version === 2) {
-      m.step = s.step >= 5 ? s.step - 1 : s.step;
+      m.step = v4to5[s.step >= 5 ? s.step - 1 : s.step] || 1;
     } else if (s.version === 3 || s.version === 4) {
       m.step = v4to5[s.step] || 1;
     } else if (s.version !== 5) {
@@ -36,15 +42,45 @@ function load(){
       m.step = v4to5[m.step] || 1;
     }
     m.version = DEFAULTS.version;
+    if (!Number.isInteger(m.step) || m.step < 1 || m.step > TOTAL) m.step = 1;
+    for (const [key,value] of Object.entries(DEFAULTS)) {
+      if (typeof value === "string" && typeof m[key] !== "string") m[key] = value;
+      if (typeof value === "boolean") m[key] = m[key] === true;
+    }
+    if (!isTrackingToken(m.trackingToken)) { delete m.trackingToken; m.done = false; }
+    if (m.done) m.started = true;
+    m.days = [...new Set(Array.isArray(m.days) ? m.days.filter(d=>["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].includes(d)) : [])];
+    m.amenities = Array.isArray(m.amenities) ? m.amenities.filter(v=>typeof v === "string") : [];
+    m.dayHours = Object.fromEntries(Object.entries(m.dayHours || {}).filter(([d,h])=>m.days.includes(d) && h && [h.open,h.close].every(t=>typeof t === "string" && /^(?:\d\d:\d\d)?$/.test(t))));
+    m.cepFill = Object.fromEntries(Object.entries(m.cepFill || {}).filter(([key])=>addressFields.includes(key)));
+    m.logo = isThumb(m.logo) ? m.logo : "";
+    m.photos = Array.isArray(m.photos) ? m.photos.filter(isThumb).slice(0,4) : [];
+    m.services = Array.isArray(m.services) ? m.services.filter(s=>s && typeof s.name === "string").map(s=>({
+      name:s.name, price:String(s.price ?? ""), duration:String(s.duration ?? ""), confirmed:s.confirmed === true,
+    })) : [];
     if(!Array.isArray(m.services) || !m.services.length) m.services = fresh().services;
     if (s.version !== 4 && s.version !== 5) m.services = m.services.map(service=>
       !service.name.trim() && !service.price && service.duration === "30" ? emptyService() : service);
     return m;
-  }catch{ return fresh(); }
+  }catch{
+    notice("storage-notice","Não consegui abrir o rascunho salvo neste aparelho.");
+    return fresh();
+  }
 }
 let state = load();
 let showCover = state.started && !state.done;
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch{} }
+function save(){
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    notice("storage-notice");
+    return true;
+  } catch {
+    notice("storage-notice", state.done
+      ? "Recebi seu pedido, mas este aparelho não guardou o endereço. Abra o acompanhamento e copie o link antes de sair."
+      : "Este aparelho não conseguiu salvar as alterações. Mantenha a página aberta ou libere espaço e tente novamente.");
+    return false;
+  }
+}
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const slug = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,63);
@@ -306,13 +342,13 @@ function validate(step){
   if(step===1 && !state.shopName.trim()) return fail("shopName","shopName");
   if(step===3){
     const n = digits(state.whatsapp).length;
-    if(n<10) return fail("whatsapp","whatsapp");
+    if(n<10 || n>11) return fail("whatsapp","whatsapp");
   }
   if(step===4 && state.cep && digits(state.cep).length!==8) return fail("cep","cep");
   if(step===4 && state.mapsLink.trim() && !/^https?:\/\/\S+$/i.test(state.mapsLink.trim())) return fail("mapsLink","mapsLink");
   if(step===5 && !state.days.length) return fail("days");
   if(step===5){
-    if(state.openTime && state.closeTime && state.closeTime<=state.openTime) return fail("time","closeTime");
+    if(state.hoursMode!=="custom" && (!state.openTime || !state.closeTime || state.closeTime<=state.openTime)) return fail("time",state.openTime ? "closeTime" : "openTime");
     if(state.hoursMode==="custom" && state.days.some(d=>{const h=dayH(d); return !h.open || !h.close || h.close<=h.open;})) return fail("time");
     if(state.lunch && (!state.lunchStart || !state.lunchEnd || state.lunchEnd<=state.lunchStart)) return fail("lunch","lunchEnd");
   }
@@ -345,7 +381,7 @@ function render(){
   $("startBtn").textContent = showCover ? "Continuar cadastro" : "Preencher dados da barbearia";
   $("resumeHint").hidden = !showCover;
   $("resumeHint").textContent = showCover && state.shopName.trim()
-    ? `Rascunho salvo · ${state.shopName.trim()}` : "Seu rascunho está salvo neste aparelho.";
+    ? `Cadastro salvo neste aparelho · ${state.shopName.trim()}` : "Você pode continuar seu cadastro neste aparelho.";
   if(!state.started || showCover) return;
   if(state.done){
     $("tracking-open").hidden = !hasLink;
@@ -354,10 +390,12 @@ function render(){
       const url = trackingUrl(state.trackingToken);
       $("tracking-open").href = url;
       if (waBtn) {
-        const shop = (state.lastShopName || "").trim() || "Minha Barbearia";
-        const owner = (state.lastOwnerName || "").trim() || "Responsável";
-        const msg = `Olá, CorteCerto! Acabei de enviar o pedido do site da minha barbearia no sistema.\n\n💈 *Barbearia:* ${shop}\n👤 *Responsável:* ${owner}\n📋 *Acompanhamento:* ${url}\n\nJá pode conferir no sistema!`;
-        waBtn.href = `https://wa.me/5592995252646?text=${encodeURIComponent(msg)}`;
+        waBtn.href = whatsappLink(corteCertoPhone, {
+          greeting: "Olá! Acabei de pedir o site da minha barbearia.",
+          details: [["Meu pedido", [["Barbearia", state.lastShopName], ["Meu nome", state.lastOwnerName]]]],
+          links: [["Acompanhar pedido", url]],
+          closing: "Fico no aguardo. Obrigado!",
+        });
         waBtn.hidden = false;
       }
     } else if (waBtn) {
@@ -415,9 +453,13 @@ function buildPayload(){
 
 $("startBtn").onclick = () => { showCover=false; state.started=true; go(state.step); };
 $("nextBtn").onclick = async ()=>{
+  if ($("nextBtn").disabled) return;
   if(!validate(state.step)) return;
   if(state.step<TOTAL){ go(state.returnToReview ? TOTAL : state.step+1); return; }
-  const btn=$("nextBtn"); btn.disabled=true; btn.classList.add("loading"); $("poleBar").classList.add("busy"); btn.textContent="Enviando…"; $("e-submit").classList.remove("on");
+  for (let step=1;step<TOTAL;step++) {
+    if (!validate(step)) { go(step); validate(step); return; }
+  }
+  const btn=$("nextBtn"); btn.disabled=true; $("wizard").inert=true; $("resetBtn").disabled=$("prevBtn").disabled=true; btn.classList.add("loading"); $("poleBar").classList.add("busy"); btn.textContent="Enviando…"; $("e-submit").classList.remove("on");
   try{
     const payload = buildPayload();
     const trackingToken=await submitBriefing(payload);
@@ -434,24 +476,31 @@ $("nextBtn").onclick = async ()=>{
     window.scrollTo({top:0});
   }
   catch{ $("e-submit").classList.add("on"); }
-  finally{ btn.disabled=false; btn.classList.remove("loading"); $("poleBar").classList.remove("busy"); if(!state.done) btn.textContent="Enviar pedido"; }
+  finally{ btn.disabled=false; $("wizard").inert=false; $("resetBtn").disabled=$("prevBtn").disabled=false; btn.classList.remove("loading"); $("poleBar").classList.remove("busy"); if(!state.done) btn.textContent="Enviar pedido"; }
 };
 $("prevBtn").onclick = ()=>{
   if(state.step>1) go(state.step-1);
   else { showCover=true; save(); render(); $("startBtn").focus(); }
 };
-$("reviewBtn").onclick = ()=>{ state={...fresh(),trackingToken:state.trackingToken}; syncInputs(); save(); render(); window.scrollTo({top:0}); };
+function clearDraft() {
+  state={...fresh(),trackingToken:state.trackingToken};
+  showCover=false;
+  notice("media-notice");
+  document.querySelectorAll(".err.on").forEach(el=>el.classList.remove("on"));
+  document.querySelectorAll("[aria-invalid]").forEach(el=>el.removeAttribute("aria-invalid"));
+  syncInputs(); save(); render(); window.scrollTo({top:0});
+}
+$("reviewBtn").onclick = clearDraft;
 $("resetBtn").onclick = ()=>{
   if(state.started && !confirm("Apagar tudo o que você preencheu e recomeçar?")) return;
-  try{ localStorage.removeItem(KEY); }catch{}
-  state = {...fresh(),trackingToken:state.trackingToken}; syncInputs(); save(); render();
+  clearDraft();
 };
 $("wizard").addEventListener("keydown", e=>{
   if(e.key==="Enter" && e.target.tagName==="INPUT" && !e.target.dataset.f){ e.preventDefault(); $("nextBtn").click(); }
 });
 $("wizard").addEventListener("submit", e=>e.preventDefault());
 
-const dayH = d => state.dayHours[d] || {open:state.openTime, close:state.closeTime};
+const dayH = d => (state.hoursMode === "custom" && state.dayHours[d]) || {open:state.openTime, close:state.closeTime};
 function renderHours(){
   const c = state.hoursMode==="custom";
   $("lunchBtn").setAttribute("aria-pressed", state.lunch);
@@ -464,21 +513,26 @@ $("lunchBtn").onclick = ()=>{ state.lunch=!state.lunch; save(); renderHours(); $
 $("customBtn").onclick = ()=>{ state.hoursMode = state.hoursMode==="custom" ? "same" : "custom"; save(); renderHours(); };
 $("dayRows").addEventListener("input", e=>{ const d=e.target.dataset.d; if(!d) return; state.dayHours[d]={...dayH(d),[e.target.dataset.k]:e.target.value}; $("e-time").classList.remove("on"); save(); });
 
-function readImage(file,max,type,q){
-  return new Promise((res,rej)=>{
-    const fr=new FileReader(); fr.onerror=rej;
-    fr.onload=()=>{ const im=new Image(); im.onerror=rej;
-      im.onload=()=>{ const k=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement("canvas");
-        c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
-        c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL(type,q)); };
-      im.src=fr.result; };
-    fr.readAsDataURL(file);
-  });
+async function readImage(file,max,type,q){
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth*scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight*scale));
+    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+    const result = canvas.toDataURL(type,q);
+    if (!isThumb(result)) throw new Error("Miniatura indisponível");
+    return result;
+  } finally { URL.revokeObjectURL(url); }
 }
 function renderMedia(){
   $("logoBox").innerHTML = state.logo
     ? `<div class="thumb-wrap"><img class="thumb" alt="Logo" src="${state.logo}"><button type="button" class="mini del" data-rm="logo">Remover</button></div>`
-    : `<button type="button" class="add" data-pick="logo">+ Enviar logo</button>`;
+    : `<button type="button" class="add" data-pick="logo">+ Escolher logo</button>`;
   $("photoBox").innerHTML = state.photos.map((src,i)=>`<div class="thumb-wrap"><img class="thumb" alt="Foto ${i+1}" src="${src}"><button type="button" class="mini del" data-rm="photo" data-i="${i}">Remover</button></div>`).join("")
     + (state.photos.length<4 ? `<button type="button" class="add" data-pick="photo">+ Adicionar foto</button>` : "");
 }
@@ -486,17 +540,43 @@ document.addEventListener("click", e=>{
   const t = e.target.closest("[data-pick],[data-rm]"); if(!t) return;
   if(t.dataset.pick){ $(t.dataset.pick==="logo" ? "logoFile" : "photoFile").click(); return; }
   if(t.dataset.rm==="logo") state.logo=""; else state.photos.splice(+t.dataset.i,1);
-  save(); renderMedia();
+  save(); notice("media-notice"); renderMedia();
 });
-$("logoFile").addEventListener("change", async e=>{
-  const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ state.logo = await readImage(f,256,"image/png"); save(); renderMedia(); }catch{}
-});
-$("photoFile").addEventListener("change", async e=>{
-  const fs=[...e.target.files].slice(0,4-state.photos.length); e.target.value="";
-  for(const f of fs){ try{ state.photos.push(await readImage(f,900,"image/jpeg",.75)); }catch{} }
-  save(); renderMedia();
-});
+async function addMedia(event) {
+  const input = event.target;
+  const logo = input.id === "logoFile";
+  const files = Array.from(input.files).slice(0, logo ? 1 : 4-state.photos.length);
+  input.value = "";
+  if (!files.length) return;
+  const step = input.closest(".step");
+  step.inert = true;
+  $("prevBtn").disabled = $("nextBtn").disabled = $("resetBtn").disabled = true;
+  let feedback = "";
+  try {
+    for (const file of files) {
+      const thumb = await readImage(file, logo ? 256 : 900, logo ? "image/png" : "image/jpeg", .75);
+      const previousLogo = state.logo;
+      if (logo) state.logo = thumb;
+      else state.photos.push(thumb);
+      if (!save()) {
+        if (logo) state.logo = previousLogo;
+        else state.photos.pop();
+        save();
+        feedback = "Não consegui guardar esta imagem. Tente uma menor ou libere espaço neste aparelho.";
+        break;
+      }
+    }
+  } catch {
+    feedback = "Não consegui abrir esta imagem. Escolha uma foto em JPG ou PNG e tente novamente.";
+  } finally {
+    step.inert = false;
+    $("prevBtn").disabled = $("nextBtn").disabled = $("resetBtn").disabled = false;
+    notice("media-notice", feedback);
+    renderMedia();
+  }
+}
+$("logoFile").addEventListener("change", addMedia);
+$("photoFile").addEventListener("change", addMedia);
 document.querySelectorAll(".skip").forEach(b=>b.onclick=()=>go(state.returnToReview ? TOTAL : state.step+1));
 
 document.addEventListener("pointerdown", e=>{
@@ -508,4 +588,14 @@ document.addEventListener("pointerdown", e=>{
   b.appendChild(el); setTimeout(()=>el.remove(),600);
 });
 
+function refreshLastOrder() {
+  const saved = load();
+  if (!isTrackingToken(saved.trackingToken) || saved.trackingToken === state.trackingToken) return;
+  state.trackingToken = saved.trackingToken;
+  state.lastShopName = saved.lastShopName;
+  state.lastOwnerName = saved.lastOwnerName;
+  render();
+}
+window.addEventListener("storage", event => { if (event.key === KEY) refreshLastOrder(); });
+window.addEventListener("pageshow", event => { if (event.persisted) refreshLastOrder(); });
 syncInputs(); render();

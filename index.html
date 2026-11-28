@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#f6f5ef" />
-<meta name="description" content="Tenha o site da sua barbearia em Manaus pronto em 3 minutos. Compartilhe seu link na bio do Instagram e no WhatsApp. Teste 30 dias grátis sem cartão." />
+<meta name="description" content="Eu preparo o site da sua barbearia em Manaus e envio o endereço pelo WhatsApp quando estiver pronto. Teste por 30 dias grátis." />
 
 <!-- Favicon e Ícones -->
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://corte-certo-manaus.netlify.app/" />
 <meta property="og:title" content="CorteCerto — Site e agendamento para barbearias em Manaus" />
-<meta property="og:description" content="Pare de perder clientes no WhatsApp. Tenha seu site pronto em 3 minutos. Teste 30 dias grátis." />
+<meta property="og:description" content="Eu preparo o site da sua barbearia e envio o endereço pelo WhatsApp. Teste por 30 dias grátis." />
 <meta property="og:image" content="https://corte-certo-manaus.netlify.app/og-image.png" />
 <meta property="og:image:secure_url" content="https://corte-certo-manaus.netlify.app/og-image.png" />
 <meta property="og:image:type" content="image/png" />
@@ -27,7 +27,7 @@
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="CorteCerto — Site e agendamento para barbearias em Manaus" />
-<meta name="twitter:description" content="Tenha o site da sua barbearia pronto em 3 minutos. Compartilhe na bio e receba agendamentos no WhatsApp." />
+<meta name="twitter:description" content="Eu preparo o site da sua barbearia e envio o endereço pelo WhatsApp. Teste por 30 dias grátis." />
 <meta name="twitter:image" content="https://corte-certo-manaus.netlify.app/og-image.png" />
 
 <title>CorteCerto — Configure o site da sua barbearia</title>
@@ -41,6 +41,7 @@
     <button type="button" class="ghost" id="resetBtn" hidden>Recomeçar</button>
   </header>
 
+  <p class="hint" id="storage-notice" role="status" hidden></p>
   <div class="progress" id="progress">
     <div class="progress-meta"><span id="stepCount">Passo 1 de 8</span><b id="stepName">Identidade</b></div>
     <div class="pole" role="progressbar" aria-valuemin="1" aria-valuemax="8" aria-label="Progresso do cadastro" aria-valuenow="1" id="poleBar"><div class="pole-fill" id="poleFill"></div></div>
@@ -49,7 +50,7 @@
   <section class="hero" id="hero">
     <div class="hero-intro">
       <h1>Um site com a cara da sua barbearia.</h1>
-      <p class="lead">Envie os dados da sua barbearia. Eu preparo seu site e aviso pelo WhatsApp quando estiver pronto.</p>
+      <p class="lead">Envie os dados da sua barbearia. Eu preparo seu site e envio o endereço pelo WhatsApp quando estiver pronto.</p>
       <button type="button" class="btn main" id="startBtn">Preencher dados da barbearia</button>
       <p class="hint" id="resumeHint" hidden></p>
     </div>
@@ -61,7 +62,7 @@
     <ul class="hero-benefits">
       <li>
         <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.54 15H17a2 2 0 0 0-2 2v4.54M7 3.34V5a3 3 0 0 0 3 3v0a2 2 0 0 1 2 2v0c0 1.1.9 2 2 2v0a2 2 0 0 0 2-2v0c0-1.1.9-2 2-2h3.17M11 21.95V18a2 2 0 0 0-2-2v0a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05"/><circle cx="12" cy="12" r="10"/></svg></span>
-        <span>Endereço próprio com o nome da sua barbearia</span>
+        <span>Endereço inicial gratuito com o nome da sua barbearia</span>
       </li>
       <li>
         <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 2v4m8-4v4M3 10h18m-13 5h.01M12 15h.01M16 15h.01M8 19h.01M12 19h.01M16 19h.01"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg></span>
@@ -69,7 +70,7 @@
       </li>
       <li>
         <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/></svg></span>
-        <span>Montagem do site feita para sua barbearia</span>
+        <span>Eu monto o site para sua barbearia</span>
       </li>
     </ul>
     <div class="trial-card">
@@ -77,7 +78,7 @@
         <span class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7m-7-4H7.5a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8Zm0 0h4.5a2.5 2.5 0 0 0 0-5C13 3 12 8 12 8Z"/></svg></span>
         <strong>30 dias grátis</strong>
       </p>
-      <p>Você será informado do valor antes de decidir se quer continuar.</p>
+      <p>Eu aviso o valor antes de você decidir se quer continuar.</p>
     </div>
     <a id="tracking-recent" hidden><svg class="hero-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.7-3M3 7v5h5m4-4v4l2 2"/></svg>Voltar ao meu último pedido</a>
   </section>
@@ -91,9 +92,9 @@
         <span class="err" id="e-shopName">Digite o nome da barbearia para continuar.</span>
       </div>
       <div class="field">
-        <label for="slug">Nome desejado para o link</label>
+        <label for="slug">Endereço inicial do site</label>
         <div class="slugbox"><input type="text" id="slug" maxlength="63" autocapitalize="none" /><span>.netlify.app</span></div>
-        <span class="hint">Sugerimos um endereço a partir do nome. Você pode editar ou apagar para voltar à sugestão. Confirmamos a disponibilidade antes de publicar.</span>
+        <span class="hint">O endereço inicial é gratuito e termina em .netlify.app. Você pode editar a sugestão. Eu confirmo se o nome está disponível antes de publicar. Um domínio próprio pode entrar depois.</span>
       </div>
       <div class="field">
         <label for="slogan">Frase de apresentação</label>
@@ -115,7 +116,7 @@
           <button type="button" class="card" data-v="ivory"><div class="card-top"><span class="card-title">Grafite e marfim</span><span class="sw"><i style="background:#24231f"></i><i style="background:#e6dec8"></i></span></div><span class="card-desc">Elegante, sóbrio e confortável de ler</span></button>
           <button type="button" class="card" data-v="gold"><div class="card-top"><span class="card-title">Preto e ouro fosco</span><span class="sw"><i style="background:#0e0d0b"></i><i style="background:#cfa856"></i></span></div><span class="card-desc">Clássico de barbearia, com toque quente</span></button>
           <button type="button" class="card" data-v="mono"><div class="card-top"><span class="card-title">Chumbo e prata</span><span class="sw"><i style="background:#0f1012"></i><i style="background:#cfd5dc"></i></span></div><span class="card-desc">Minimalista, com foco no conteúdo</span></button>
-          <button type="button" class="card palette-later" data-v="later"><span class="card-title">Definir cores depois</span><span class="card-desc">Você pode combinar a paleta pelo WhatsApp quando formos montar o site.</span></button>
+          <button type="button" class="card palette-later" data-v="later"><span class="card-title">Definir cores depois</span><span class="card-desc">Eu combino as cores com você pelo WhatsApp.</span></button>
         </div>
       </div>
     </div>
@@ -172,7 +173,7 @@
         <div class="field"><label for="openTime">Abre às</label><input type="time" id="openTime" /></div>
         <div class="field"><label for="closeTime">Fecha às</label><input type="time" id="closeTime" /></div>
       </div>
-      <span class="err" id="e-time">O horário de fechamento precisa ser depois do de abertura.</span>
+      <span class="err" id="e-time">Informe a abertura e o fechamento de cada dia. O fechamento precisa ser depois da abertura.</span>
       <div class="field">
         <span class="label">Ajustes de horário</span>
         <div class="chips">
@@ -219,7 +220,7 @@
       <div class="field"><label for="extras">Quer algo específico no site?</label><textarea id="extras" placeholder="Ex.: clube mensal, aviso de tolerância de atraso, uma foto específica"></textarea></div>
       <div class="field">
         <span class="label">Logo (opcional)</span>
-        <p class="hint">A miniatura fica neste aparelho. Combinamos o envio pelo WhatsApp.</p>
+        <p class="hint">As miniaturas ficam neste aparelho. Eu combino o envio da logo e das fotos pelo WhatsApp.</p>
         <div class="media" id="logoBox"></div>
         <input type="file" id="logoFile" accept="image/*" hidden />
       </div>
@@ -227,29 +228,31 @@
         <span class="label">Fotos do espaço (até 4)</span>
         <div class="media" id="photoBox"></div>
         <input type="file" id="photoFile" accept="image/*" multiple hidden />
+        <p class="hint" id="media-notice" role="status" hidden></p>
       </div>
     </div>
 
     <div class="step" data-step="8">
       <div><h2>Revise e envie</h2><p class="sub">Confira os dados antes de pedir a montagem do site.</p></div>
       <div class="briefing-summary" id="summary"></div>
-      <div class="note"><strong>Teste grátis por 30 dias.</strong> Valores e planos serão informados antes de qualquer assinatura.</div>
+      <div class="note"><strong>Teste grátis por 30 dias.</strong> Eu aviso os valores antes de você decidir se quer assinar.</div>
       <span class="err" id="e-submit" role="alert">Não foi possível enviar agora. Confira seus dados e tente novamente.</span>
     </div>
   </form>
 
   <section class="done" id="done">
-    <div class="done-heading"><h2>Dados da barbearia recebidos.</h2><p class="sub">Vou entrar em contato pelo WhatsApp para preparar seu site.</p></div>
+    <div class="done-heading"><h2>Recebi seu pedido.</h2><p class="sub">Você já pode acompanhar por aqui a montagem do seu site.</p></div>
 
     <ol class="next">
-      <li><b>Recebemos seu pedido.</b><span>Tudo o que você preencheu já está com a gente.</span></li>
-      <li><b>Montamos o seu site.</b><span>Se for preciso, pedimos a logo e as fotos pelo WhatsApp.</span></li>
-      <li><b>Avisamos pelo WhatsApp.</b><span id="nextWa">Você recebe o link quando seu site estiver pronto.</span></li>
+      <li><b>Eu confiro seus dados.</b><span>Se eu precisar da logo ou de fotos, peço pelo WhatsApp.</span></li>
+      <li><b>Vou montar o seu site.</b><span>Vou usar as informações que você preencheu.</span></li>
+      <li><b>Te aviso pelo WhatsApp.</b><span id="nextWa">Eu envio o endereço assim que o site estiver pronto.</span></li>
     </ol>
-    <p class="hint">Planos e valores depois dos 30 dias serão combinados com calma.</p>
+    <p class="hint">Para me avisar agora, abra a mensagem no WhatsApp e toque em Enviar.</p>
     <div class="btn-row">
-      <a class="btn main" id="tracking-whatsapp" target="_blank" rel="noopener noreferrer" hidden>💬 Enviar pedido para o CorteCerto (WhatsApp)</a>
+      <a class="btn main" id="tracking-whatsapp" target="_blank" rel="noopener noreferrer" hidden>Avisar pelo WhatsApp</a>
       <a class="btn" id="tracking-open" hidden>Acompanhar meu site</a>
+      <p class="hint">Abra o acompanhamento para ver os dados enviados e o andamento do seu pedido.</p>
       <button type="button" class="btn" id="reviewBtn">Voltar ao início</button>
     </div>
   </section>

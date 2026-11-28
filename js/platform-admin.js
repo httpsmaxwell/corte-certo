@@ -2,6 +2,7 @@ import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithEm
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { auth, db } from './firebase.js';
 import {isTrackingToken, stages, statusEndpoint, trackingUrl} from './briefing-tracking.js';
+import {whatsappLink} from './briefing-whatsapp.js';
 
 const login = document.querySelector('#platform-login');
 const content = document.querySelector('#platform-content');
@@ -69,12 +70,12 @@ async function loadBriefings(after) {
       const briefing = document.createElement('textarea');
       briefing.readOnly = true;
       briefing.rows = 10;
-      briefing.setAttribute('aria-label', 'Dados para o prompt');
+      briefing.setAttribute('aria-label', 'Ficha da barbearia');
       briefing.value = briefingText(data);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'button button-primary';
-      button.textContent = 'Copiar ficha para o prompt';
+      button.textContent = 'Copiar ficha';
       const copyFeedback = document.createElement('p');
       copyFeedback.className = 'platform-feedback';
       copyFeedback.setAttribute('role','status');
@@ -153,13 +154,13 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
   const form = document.createElement('form');
   form.className = 'platform-tracking';
   const stageLabel = document.createElement('label');
-  stageLabel.textContent = 'Status do site';
+  stageLabel.textContent = 'Andamento do site';
   const stage = document.createElement('select');
   for (const [key, name] of Object.entries(stages)) stage.add(new Option(name, key));
   stage.value = Object.hasOwn(stages, currentStatus) ? currentStatus : 'received';
   stageLabel.append(stage);
   const urlLabel = document.createElement('label');
-  urlLabel.textContent = 'Link do site publicado (HTTPS)';
+  urlLabel.textContent = 'Endereço do site publicado';
   const url = document.createElement('input');
   url.type = 'url';
   url.maxLength = 500;
@@ -175,7 +176,7 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
   toggleUrl();
   const save = document.createElement('button');
   save.className = 'button button-primary';
-  save.textContent = 'Salvar status';
+  save.textContent = 'Salvar andamento';
   const feedback = document.createElement('p');
   feedback.setAttribute('role', 'status');
   const resend = document.createElement('a');
@@ -185,16 +186,17 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
   const setWhatsApp = (token, publishedUrl) => {
     resend.hidden = !isTrackingToken(token) || !/^\d{10,11}$/.test(whatsapp);
     if (!resend.hidden) {
-      resend.textContent = publishedUrl ? 'Enviar site pelo WhatsApp' : 'Reenviar acompanhamento pelo WhatsApp';
-      const trackingLink = trackingUrl(token);
-      const message = publishedUrl
-        ? `Olá! O site da ${shopName} está pronto: ${publishedUrl}\nAcompanhe seu pedido: ${trackingLink}`
-        : `Olá! Acompanhe a montagem do site da ${shopName} neste link privado: ${trackingLink}`;
-      resend.href = 'https://wa.me/55' + whatsapp + '?text=' + encodeURIComponent(message);
+      resend.textContent = publishedUrl ? 'Abrir mensagem de entrega no WhatsApp' : 'Abrir mensagem de acompanhamento no WhatsApp';
+      resend.href = whatsappLink('55' + whatsapp, {
+        greeting: publishedUrl ? 'Olá! Terminei de montar seu site.' : 'Olá! Separei o endereço para você acompanhar seu pedido.',
+        details: [['Seu site', [['Barbearia', shopName]]]],
+        links: [['Site pronto', publishedUrl], ['Acompanhar pedido', trackingUrl(token)]],
+        closing: 'Se tiver alguma dúvida, me chama por aqui.',
+      });
     }
   };
   setWhatsApp(trackingToken, currentStatus === 'ready' ? siteUrl : '');
-  if (resend.hidden && !trackingToken) feedback.textContent = 'Salve o status para gerar o link deste cadastro.';
+  if (resend.hidden && !trackingToken) feedback.textContent = 'Salve o andamento para gerar o endereço de acompanhamento.';
   form.onsubmit = async (event) => {
     event.preventDefault();
     save.disabled = true;
@@ -209,14 +211,14 @@ function trackingControls(id, {shopName, whatsapp}, {trackingToken, currentStatu
         body:JSON.stringify({id, status:currentStage, siteUrl:publishedUrl}),
       });
       if (response.status === 400) {
-        feedback.textContent = 'Para marcar como pronto, informe o link publicado começando com https://.';
+        feedback.textContent = 'Para marcar como pronto, informe o endereço completo do site.';
         return;
       }
       if (!response.ok) throw new Error('Falha ao salvar');
       setWhatsApp((await response.json()).token, publishedUrl);
-      feedback.textContent = 'Status salvo.';
+      feedback.textContent = 'Andamento salvo.';
     } catch {
-      feedback.textContent = 'Não foi possível salvar o status. Tente novamente.';
+      feedback.textContent = 'Não foi possível salvar o andamento. Tente novamente.';
     } finally {
       save.disabled = false;
     }

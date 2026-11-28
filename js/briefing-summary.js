@@ -3,16 +3,16 @@ const palettes = {
 };
 const reais = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
 
-export function renderBriefingSummary(container, data, editable = false) {
+export function briefingGroups(data) {
   const hours = (data.hours ?? []).filter(({open,close})=>open && close);
   const services = (data.services ?? []).map(({name,price,duration})=>[
     name, [price !== '' && price != null ? reais.format(price) : '', duration ? `${duration} min` : ''].filter(Boolean).join(' · '),
   ]);
   const groups = [
     [1,'Barbearia',[
-      ['Nome',data.shopName],['Endereço desejado para o site',data.preferredSlug && `${data.preferredSlug}.netlify.app`],['Frase de apresentação',data.slogan],
+      ['Nome',data.shopName],['Endereço inicial sugerido',data.preferredSlug && `${data.preferredSlug}.netlify.app`],['Frase de apresentação',data.slogan],
     ]],
-    [2,'Paleta do site',[['Cores',palettes[data.theme] ?? data.theme]]],
+    [2,'Cores do site',[['Cores',palettes[data.theme] ?? data.theme]]],
     [3,'Contato',[['Responsável',data.ownerName],['WhatsApp',data.whatsapp],['Instagram',data.instagram]]],
     [4,'Endereço',[['Localização',data.address],['Google Maps',data.mapsLink]]],
     [5,'Dias e horários',[
@@ -26,14 +26,18 @@ export function renderBriefingSummary(container, data, editable = false) {
     ]],
     [7,'Extras opcionais',[
       ['Equipe',data.barbers],['Comodidades',data.amenities?.join(', ')],
-      ['Pedido ou preferência',data.extras],
-      ['Logo',data.hasLogo && 'Indicada no cadastro'],['Fotos',data.photoCount && `${data.photoCount} no cadastro`],
+      ['Observações',data.extras],
+      ['Logo',data.hasLogo && 'Incluída na prévia'],['Fotos',data.photoCount && `${data.photoCount} na prévia`],
     ]],
   ];
+  return groups.map(([step,title,rows]) => [
+    step, title, rows.filter(([label,value]) => typeof label === 'string' && label.trim() && typeof value === 'string' && value.trim()),
+  ]).filter(([, , rows]) => rows.length);
+}
+
+export function renderBriefingSummary(container, data, editable = false) {
   container.replaceChildren();
-  for (const [step,title,rows] of groups) {
-    const present = rows.filter(([,value])=>typeof value === 'string' && value.trim());
-    if (!present.length) continue;
+  for (const [step,title,rows] of briefingGroups(data)) {
     const card = document.createElement('section');
     card.className = 'briefing-summary-card';
     const header = document.createElement('div');
@@ -51,7 +55,7 @@ export function renderBriefingSummary(container, data, editable = false) {
       header.append(button);
     }
     const list = document.createElement('dl');
-    for (const [label,value] of present) {
+    for (const [label,value] of rows) {
       const row = document.createElement('div');
       const term = document.createElement('dt');
       const definition = document.createElement('dd');
