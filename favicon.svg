@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181a15" />
+      <stop offset="100%" stop-color="#0c0d0a" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2ff8a" />
+      <stop offset="100%" stop-color="#b8f041" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="16" flood-color="#d1ff62" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  <!-- Fundo externo squircle dark -->
+  <rect x="16" y="16" width="480" height="480" rx="120" fill="url(#bgGrad)" stroke="#2d3326" stroke-width="8" />
+
+  <!-- Emblema central verde neon -->
+  <rect x="76" y="76" width="360" height="360" rx="90" fill="url(#accentGrad)" filter="url(#glow)" />
+
+  <!-- Letra C estilizada com corte de precisão em preto profundo -->
+  <g fill="#11120d">
+    <!-- Arco principal do C -->
+    <path d="M 295 145 C 215 145 160 200 160 256 C 160 312 215 367 295 367 C 335 367 365 352 380 340 L 355 295 C 340 307 320 317 295 317 C 245 317 218 285 218 256 C 218 227 245 195 295 195 C 320 195 340 205 355 217 L 380 172 C 365 160 335 145 295 145 Z" />
+    <!-- Corte diagonal sutil (lâmina de precisão) -->
+    <polygon points="360,130 385,155 355,185 330,160" opacity="0.15" />
+    <!-- Ponto de acabamento / navalha no canto superior -->
+    <circle cx="365" cy="180" r="10" />
+  </g>
+</svg>
