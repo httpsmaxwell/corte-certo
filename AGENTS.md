@@ -1,12 +1,10 @@
 # Orientações — CorteCerto
 
-- Trabalhe em português brasileiro.
-- Este produto é independente da Barbearia Castellari; não reutilize as credenciais, o banco, as regras nem a publicação daquele projeto.
-- Antes de iniciar, leia `C:/Users/Maxwell/Projetos/Memoria/AGENTS.MD` e as notas em `C:/Users/Maxwell/Projetos/Memoria/Projetos/corte-certo/`.
-- O fluxo de agendamento definido pelo usuário é: cliente envia solicitação, dono recebe alerta no painel e aprova ou recusa; só depois da aprovação o cliente deve ver confirmação. No código atual, pedidos ainda são pendentes e os horários não têm disponibilidade real. Consulte a nota de plano antes de alterar agenda.
-- Teste gratuito de 30 dias está confirmado; preço e cobrança ainda não foram definidos nem implementados.
-- O usuário quer prospectar barbearias em Manaus usando canais comerciais públicos. Não envie mensagens sem pedido explícito; registre fontes e confira contatos antes de preparar a lista final.
-- Não coloque dados reais de clientes, chaves administrativas ou credenciais no protótipo.
-- Todo dado persistente futuro deve ter isolamento por tenant validado no servidor/regras. Não confie em `barbershopId`, slug ou papel fornecido pelo navegador.
+- Trabalhe em português brasileiro. Leia `C:/Users/Maxwell/Projetos/Memoria/AGENTS.MD` e as três notas do CorteCerto antes de trabalhar no projeto.
+- O CorteCerto coleta informações de barbearias e permite acompanhar a criação do site. Maxwell administra os cadastros no painel geral e cria cada site em repositório, Firebase e Netlify próprios da barbearia.
+- Preserve o acesso ao painel por conta autorizada no Firebase e o acompanhamento privado por código aleatório. Proteja a ficha completa no servidor e nas regras.
+- O teste gratuito de 30 dias está confirmado. Preço e cobrança estão a definir. Mantenha o projeto sem Blaze.
+- Não use dados reais ou credenciais em testes. Não envie mensagens a terceiros sem pedido explícito.
+- Edite os arquivos-fonte. `public/` é gerado por `netlify/build.mjs`.
 - Não faça `git add`, commit, push ou publicação sem pedido explícito.
-- Ao alterar o estado do projeto, atualize as notas pertinentes de memória e preserve os links do Obsidian.
+- Atualize as notas pertinentes ao alterar o projeto. Preserve os links do Obsidian.

@@ -11,26 +11,6 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.active == true;
     }
 
-    function shopPath(shopId) {
-      return /databases/$(database)/documents/barbershops/$(shopId);
-    }
-
-    function memberPath(shopId, uid) {
-      return /databases/$(database)/documents/barbershops/$(shopId)/members/$(uid);
-    }
-
-    function isShopMember(shopId) {
-      return signedIn()
-        && exists(memberPath(shopId, request.auth.uid))
-        && get(memberPath(shopId, request.auth.uid)).data.active == true;
-    }
-
-    function isShopOwner(shopId) {
-      return isPlatformAdmin()
-        || (isShopMember(shopId)
-          && get(memberPath(shopId, request.auth.uid)).data.role == 'owner');
-    }
-
     match /platformAdmins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if isPlatformAdmin();
@@ -41,106 +21,6 @@ service cloud.firestore {
     match /briefings/{briefingId} {
       allow get, list: if isPlatformAdmin();
       allow write: if false;
-    }
-
-    match /barbershops/{shopId} {
-      allow get, list: if isPlatformAdmin()
-        || (signedIn() && resource.data.ownerUid == request.auth.uid)
-        || isShopMember(shopId);
-
-      allow create: if signedIn()
-        && !isPlatformAdmin()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'slug', 'status', 'createdAt', 'updatedAt'])
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.slug is string
-        && request.resource.data.status == 'draft'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && existsAfter(memberPath(shopId, request.auth.uid))
-        && getAfter(memberPath(shopId, request.auth.uid)).data.role == 'owner'
-        && getAfter(memberPath(shopId, request.auth.uid)).data.active == true
-        && existsAfter(/databases/$(database)/documents/publicSites/$(request.resource.data.slug))
-        && getAfter(/databases/$(database)/documents/publicSites/$(request.resource.data.slug)).data.shopId == shopId;
-
-      allow update: if isPlatformAdmin()
-        || (isShopOwner(shopId)
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.slug == resource.data.slug
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-          && request.resource.data.status in ['draft', 'published']
-          && request.resource.data.updatedAt == request.time
-          && getAfter(/databases/$(database)/documents/publicSites/$(resource.data.slug)).data.status == request.resource.data.status);
-      allow delete: if isPlatformAdmin();
-
-      match /members/{uid} {
-        allow get: if isPlatformAdmin() || (signedIn() && request.auth.uid == uid) || isShopOwner(shopId);
-        allow list: if isPlatformAdmin() || isShopOwner(shopId);
-        allow create: if signedIn()
-          && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['role', 'active', 'createdAt'])
-          && request.resource.data.role == 'owner'
-          && request.resource.data.active == true
-          && request.resource.data.createdAt == request.time
-          && existsAfter(shopPath(shopId))
-          && getAfter(shopPath(shopId)).data.ownerUid == request.auth.uid;
-        allow update, delete: if isPlatformAdmin();
-      }
-
-      match /appointments/{appointmentId} {
-        allow get, list: if isPlatformAdmin()
-          || isShopMember(shopId)
-          || (signedIn() && resource.data.clientUid == request.auth.uid);
-
-        // As funções validam agendamento, aprovação e bloqueio em transação.
-        allow write: if false;
-      }
-    }
-
-    match /publicSites/{slug} {
-      allow get: if isPlatformAdmin()
-        || resource.data.status == 'published'
-        || isShopMember(resource.data.shopId);
-      allow list: if isPlatformAdmin();
-
-      allow create: if signedIn()
-        && !isPlatformAdmin()
-        && request.resource.data.keys().hasOnly([
-          'shopId', 'slug', 'status', 'name', 'description', 'city', 'neighborhood',
-          'address', 'phone', 'tagline', 'accent', 'hours', 'services', 'serviceIds',
-          'barbers', 'barberIds', 'updatedAt'
-        ])
-        && request.resource.data.shopId is string
-        && request.resource.data.slug == slug
-        && request.resource.data.status == 'draft'
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80
-        && request.resource.data.services is list
-        && request.resource.data.services.size() <= 8
-        && request.resource.data.barbers is list
-        && request.resource.data.barbers.size() <= 20
-        && request.resource.data.updatedAt == request.time
-        && getAfter(shopPath(request.resource.data.shopId)).data.ownerUid == request.auth.uid
-        && getAfter(memberPath(request.resource.data.shopId, request.auth.uid)).data.role == 'owner';
-
-      allow update: if isPlatformAdmin()
-        || (isShopOwner(resource.data.shopId)
-          && request.resource.data.shopId == resource.data.shopId
-          && request.resource.data.slug == resource.data.slug
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'status', 'name', 'description', 'city', 'neighborhood', 'address',
-            'phone', 'tagline', 'accent', 'hours', 'services', 'serviceIds',
-            'barbers', 'barberIds', 'updatedAt'
-          ])
-          && request.resource.data.status in ['draft', 'published']
-          && request.resource.data.updatedAt == request.time
-          && getAfter(shopPath(resource.data.shopId)).data.status == request.resource.data.status);
-      allow delete: if isPlatformAdmin();
-    }
-    // Consultas collectionGroup('appointments') da plataforma e do próprio cliente.
-    match /{path=**}/appointments/{appointmentId} {
-      allow get, list: if isPlatformAdmin()
-        || (signedIn() && resource.data.clientUid == request.auth.uid);
     }
   }
 }
